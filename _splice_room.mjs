@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+const path = 'apps/RoomApp.tsx';
+const text = fs.readFileSync(path, 'utf8');
+const start = text.indexOf('    // 3D VISIT SCREEN');
+const end = text.indexOf('    // ROOM SCREEN');
+if (start < 0 || end < 0 || end < start) throw new Error('markers not found');
+const block = fs.readFileSync('_select.txt', 'utf8');
+const next = text.slice(0, start) + block + text.slice(end);
+fs.writeFileSync(path, next, 'utf8');
+console.log('spliced', text.length, '->', next.length);
