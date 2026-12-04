@@ -689,9 +689,13 @@ ${emojiContextStr}
 使用表情包时，必须从可用表情库选取，不得自创，否则前端无法渲染。如果表情库列表为空，不得使用表情包）
 
 @@PART:actions@@## 可用动作指令
-${monthlyRecallEnabled && char.hideMonthlyRecallPrompt === false ? "### 调取记忆
-当用户提及具体某个月份时，或者当你想仔细想某个月份的事情时，欢迎你随时使该动作
-【格式】[[RECALL: YYYY-MM]]" : ''}
+${
+  monthlyRecallEnabled && char.hideMonthlyRecallPrompt === false
+    ? `### 调取记忆
+当用户提及具体某个月份时，或者当你想仔细想某个月份的事情时，欢迎你随时使用该动作
+【格式】[[召回：YYYY-MM]]`
+    : ''
+}
 
 ### 添加纪念日
 如果你觉得今天是个值得纪念的日子（或者你们约定了某天），你可以**主动**将它添加到用户的日历中。
