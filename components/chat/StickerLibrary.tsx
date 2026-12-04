@@ -34,7 +34,6 @@ type Props = {
     startImport?: string;
     onClose: () => void;
     onChange: () => Promise<void>;
-    onVision: (id: string, enabled: boolean) => Promise<void>;
 };
 const tabs = ['表情库', '角色分配', '本机空间'] as const;
 type Tab = (typeof tabs)[number];
@@ -51,7 +50,6 @@ export default function StickerLibrary({
     startImport,
     onClose,
     onChange,
-    onVision,
     characterGroups,
 }: Props) {
     const [tab, setTab] = useState<Tab>('表情库'),
@@ -419,30 +417,6 @@ export default function StickerLibrary({
                                         />
                                     </label>
                                 ))}
-                                <h2>私聊看图</h2>
-                                <label className="st-check">
-                                    <span>让 TA 看懂我发的表情图片</span>
-                                    <input
-                                        type="checkbox"
-                                        checked={!!role?.stickerVision}
-                                        disabled={
-                                            !role ||
-                                            busy ||
-                                            (!role.stickerVision && (!roleApi.baseUrl || !roleApi.model))
-                                        }
-                                        onChange={(e) => {
-                                            const checked = e.target.checked;
-                                            void change(() => onVision(roleId, checked));
-                                        }}
-                                    />
-                                </label>
-                                <p>
-                                    {api.visionApi?.enabled
-                                        ? '独立识图 API 会把已发送的表情转成描述。'
-                                        : '已发送的表情将交给当前对话模型，请确认它支持图片。'}{' '}
-                                    当前模型：{roleApi.model || '请先在设置中配置'}
-                                    。开启会增加用量，图库里的其他图片不会发送。
-                                </p>
                             </section>
                         )}
                         {tab === '本机空间' && (

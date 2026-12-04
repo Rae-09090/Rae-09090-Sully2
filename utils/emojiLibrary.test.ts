@@ -210,7 +210,7 @@ it('restores text then matching media and preserves newer role assignment; full 
     await importSticker({ name: '开心', group: group.name, read: async () => gif }, group, true, new Map());
     const link = 'https://example.test/remote.gif';
     await DB.saveEmoji('远程', link, group.id);
-    await DB.saveCharacter({ id: 'reader', name: '测试', stickerVision: true } as CharacterProfile);
+    await DB.saveCharacter({ id: 'reader', name: '测试' } as CharacterProfile);
     const original = (await DB.getEmojis()).find(e => e.name === '开心')!;
     const sent = { id: 21, charId: 'reader', role: 'user', type: 'emoji', timestamp: 123, content: original.url, metadata: { stickerName: '开心' } } as Message;
     await commitSpaceRows(await openDB(), { messages: [sent] });
@@ -242,58 +242,10 @@ it('restores text then matching media and preserves newer role assignment; full 
     expect((await DB.getMessagesByCharId('another'))[0].content).toBe('同 ID 的另一条消息');
     expect(await DB.getEmojis()).toHaveLength(0);
     await importUserSpaces(full);
-    expect((await DB.getCharacter('reader'))?.stickerVision).toBe(true);
+    expect((await DB.getCharacter('reader'))?.name).toBe('测试');
     expect((await DB.getEmojiCategories())[0].personalOnly).toBe(true);
     expect((await DB.getEmojis()).find(e => e.name === '远程')?.url).toBe(link);
     expect((await getBlobForRef((await DB.getEmojis()).find(e => e.name === '开心')!.url))?.size).toBe(gif.size);
     const conflicting = { ...original, contentHash: 'changed', url: 'blobref:b_new' };
     expect(patchEmojiOriginal(conflicting, original)).toBeUndefined();
-});
-it('only includes sent user stickers for opted-in private chat; optional vision failure retains the name', async () => {
-    const char = { id: 'reader', name: '测试' } as CharacterProfile;
-    const msg = {
-        id: 1,
-        charId: char.id,
-        role: 'user',
-        type: 'emoji',
-        content: 'blobref:b_image',
-        timestamp: 1,
-        metadata: { stickerName: '眨眼' },
-    } as Message;
-    const history = (messages: Message[], enabled: boolean, descriptions = false) =>
-        ChatPrompts.buildMessageHistory(messages, 10, char, {} as any, [], undefined, {
-            stickerVision: enabled,
-            useVisionDescriptions: descriptions,
-        }).apiMessages;
-    expect(history([msg], false)[0].content).toContain('眨眼');
-    expect(JSON.stringify(history([msg], false))).not.toContain('blobref');
-    expect(history([msg], true)[0].content).toContainEqual({
-        type: 'image_url',
-        image_url: { url: msg.content },
-    });
-    expect(JSON.stringify(history([{ ...msg, role: 'assistant' }], true))).not.toContain('image_url');
-    const config = { baseUrl: 'https://vision.example.test', apiKey: 'fixture', model: 'demo', enabled: true };
-    expect(await materializeVisionDescriptions([msg], { ...config, apiKey: '' })).toEqual([msg]);
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('test failure')));
-    try {
-        const prepared = await materializeVisionDescriptions(
-            [{ ...msg, content: 'data:image/png;base64,AA==' }],
-            config,
-            {},
-            true
-        );
-        expect(history(prepared, true, true)[0].content).toContain('眨眼');
-        expect(JSON.stringify(history(prepared, true, true))).not.toContain('image_url');
-        expect(
-            JSON.stringify(
-                history(
-                    [{ ...msg, metadata: { ...msg.metadata, visionDescription: '画面专属描述' } }],
-                    false,
-                    true
-                )
-            )
-        ).not.toContain('画面专属描述');
-    } finally {
-        vi.unstubAllGlobals();
-    }
 });

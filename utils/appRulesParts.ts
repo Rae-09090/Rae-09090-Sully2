@@ -17,14 +17,9 @@ export interface AppRulePartDef {
 /** 顺序即默认拼接顺序。 */
 export const APP_RULE_PART_DEFS: ReadonlyArray<AppRulePartDef> = [
     { id: 'top', label: '手机聊天模式与格式', hint: '最高优先级：线上聊天、不写动作、气泡换行、引用、表情库、时间跨度。' },
-    { id: 'emoji', label: '理解表情包', hint: '表情包按上文读情绪，不按图名当动作。' },
-    { id: 'bottomline', label: '核心防踩雷底线', hint: '拒绝万能空话、情绪雷达、弦外之音、害怕时的处理顺序。' },
-    { id: 'persona_lock', label: '人设转译锁', hint: '底线归逻辑，语气与句长归角色自己。' },
-    { id: 'actions', label: '可用动作与工具', hint: '回戳、转账、收退转账、纪念日、定时消息，以及记忆/日记/笔记的读取动作。' },
+    { id: 'actions', label: '可用动作与工具', hint: '回戳、转账、收退转账、纪念日、定时消息，以及记忆/日记的读取动作。' },
     { id: 'search', label: '主动搜索', hint: '搜索开关打开时出现：[[SEARCH: 关键词]]。' },
-    { id: 'diary_notion', label: 'Notion 日记', hint: 'Notion 日记开关打开时出现：写日记、翻日记、格式与心态。' },
     { id: 'diary_feishu', label: '飞书日记', hint: '飞书日记开关打开时出现。' },
-    { id: 'notes', label: '用户笔记', hint: 'Notion 笔记开关打开时出现：偷看用户笔记的小窗口。' },
     { id: 'xhs', label: '小红书', hint: '角色自己的小红书开关与 MCP 都可用时出现：搜索、浏览、发帖、评论。' },
 ];
 

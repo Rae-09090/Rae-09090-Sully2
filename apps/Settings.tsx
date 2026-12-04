@@ -48,7 +48,7 @@ import { ActiveMsgSettingsEntry, ActiveMsgSettingsPages, type AmsgSettingsPage }
 import { loadUserLocationConfig, type UserLocationConfig } from '../utils/userLocationPrivacy';
 import { saveUserLocationConfig } from '../utils/userLocation';
 import { consumeHolidaySettings, hasHolidaySettingsRequest, type UserHolidayConfig } from '../utils/userHolidays';
-import { NotionManager, FeishuManager, RealtimeContextManager } from '../utils/realtimeContext';
+import { FeishuManager, RealtimeContextManager } from '../utils/realtimeContext';
 import { normalizeFreeWeatherSource } from '../utils/realtimeWorldCore';
 import WeatherSourceSettings from '../components/settings/WeatherSourceSettings';
 import { XhsMcpClient } from '../utils/xhsMcpClient';
@@ -553,7 +553,7 @@ const awarenessGroups = [
   { label: '环境感知', pages: ['location', 'weather', 'holidays'] },
   // iOS 包不带小红书（docs/ios-package.md）
   { label: '资讯动态', pages: packageHas('xiaohongshu') ? ['news', 'xhs'] as const : ['news'] as const },
-  { label: '外部服务', pages: ['notion', 'feishu', 'orders'] },
+  { label: '外部服务', pages: ['feishu', 'orders'] },
 ] as const;
 
 function PresetNameButton({ onHold, onClick, ...props }: React.ComponentProps<'button'> & { onHold: () => void }) {
@@ -853,10 +853,6 @@ const Settings: React.FC = () => {
       setRtNewsEnabled(realtimeConfig.newsEnabled);
       setRtNewsApiKey(realtimeConfig.newsApiKey || '');
       setRtNewsPlatforms(realtimeConfig.newsPlatforms || ['weibo', 'zhihu', 'baidu', 'bilibili', 'douyin']);
-      setRtNotionEnabled(realtimeConfig.notionEnabled);
-      setRtNotionKey(realtimeConfig.notionApiKey);
-      setRtNotionDbId(realtimeConfig.notionDatabaseId);
-      setRtNotionNotesDbId(realtimeConfig.notionNotesDatabaseId || '');
       setRtFeishuEnabled(realtimeConfig.feishuEnabled);
       setRtFeishuAppId(realtimeConfig.feishuAppId);
       setRtFeishuAppSecret(realtimeConfig.feishuAppSecret);
@@ -891,10 +887,6 @@ const Settings: React.FC = () => {
   const [rtNewsEnabled, setRtNewsEnabled] = useState(realtimeConfig.newsEnabled);
   const [rtNewsApiKey, setRtNewsApiKey] = useState(realtimeConfig.newsApiKey || '');
   const [rtNewsPlatforms, setRtNewsPlatforms] = useState<string[]>(realtimeConfig.newsPlatforms || ['weibo', 'zhihu', 'baidu', 'bilibili', 'douyin']);
-  const [rtNotionEnabled, setRtNotionEnabled] = useState(realtimeConfig.notionEnabled);
-  const [rtNotionKey, setRtNotionKey] = useState(realtimeConfig.notionApiKey);
-  const [rtNotionDbId, setRtNotionDbId] = useState(realtimeConfig.notionDatabaseId);
-  const [rtNotionNotesDbId, setRtNotionNotesDbId] = useState(realtimeConfig.notionNotesDatabaseId || '');
   const [rtFeishuEnabled, setRtFeishuEnabled] = useState(realtimeConfig.feishuEnabled);
   const [rtFeishuAppId, setRtFeishuAppId] = useState(realtimeConfig.feishuAppId);
   const [rtFeishuAppSecret, setRtFeishuAppSecret] = useState(realtimeConfig.feishuAppSecret);
@@ -2176,10 +2168,6 @@ const Settings: React.FC = () => {
           newsEnabled: rtNewsEnabled,
           newsApiKey: rtNewsApiKey,
           newsPlatforms: rtNewsPlatforms,
-          notionEnabled: rtNotionEnabled,
-          notionApiKey: rtNotionKey,
-          notionDatabaseId: rtNotionDbId,
-          notionNotesDatabaseId: rtNotionNotesDbId || undefined,
           feishuEnabled: rtFeishuEnabled,
           feishuAppId: rtFeishuAppId,
           feishuAppSecret: rtFeishuAppSecret,
@@ -2208,24 +2196,6 @@ const Settings: React.FC = () => {
       addToast('实时感知配置已保存', 'success');
       setShowRealtimeModal(false);
       if (entry === 'location') floating?.close();
-  };
-
-  // 测试Notion连接
-  const testNotionApi = async () => {
-      const setRtTestStatus = (value: string) => setRtTestStatuses(previous => ({ ...previous, notion: value }));
-      if (!rtNotionKey || !rtNotionDbId) {
-          setRtTestStatus('请填写 Notion API Key 和 Database ID');
-          return;
-      }
-      setRtTestStatus('正在测试 Notion 连接...');
-      try {
-          const result = await NotionManager.testConnection(rtNotionKey, rtNotionDbId);
-          trackEvent('测试 Notion 连接', { result: result.success ? 'ok' : 'failed' });
-          setRtTestStatus(result.message);
-      } catch (e: any) {
-          trackEvent('测试 Notion 连接', { result: 'network-error' });
-          setRtTestStatus(`网络错误: ${e.message}`);
-      }
   };
 
   // 测试飞书连接
@@ -3264,7 +3234,7 @@ const Settings: React.FC = () => {
                 让AI角色感知真实世界：天气、新闻热点、当前时间。角色可以根据天气关心你、聊聊最近的热点话题。
             </p>
 
-            <div className={`grid ${packageHas('xiaohongshu') ? 'grid-cols-5' : 'grid-cols-4'} gap-2 text-center`}>
+            <div className={`grid ${packageHas('xiaohongshu') ? 'grid-cols-4' : 'grid-cols-3'} gap-2 text-center`}>
                 <div className={`py-3 rounded-xl text-xs font-bold ${realtimeConfig.weatherEnabled ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-50 text-slate-400'}`}>
                     <div className="text-lg mb-1">{realtimeConfig.weatherEnabled ? <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/2600.png" className="w-5 h-5 inline" alt="" /> : <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f32b.png" className="w-5 h-5 inline" alt="" />}</div>
                     天气
@@ -3272,10 +3242,6 @@ const Settings: React.FC = () => {
                 <div className={`py-3 rounded-xl text-xs font-bold ${realtimeConfig.newsEnabled ? 'bg-blue-50 text-blue-600' : 'bg-slate-50 text-slate-400'}`}>
                     <div className="text-lg mb-1">{realtimeConfig.newsEnabled ? <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f4f0.png" className="w-5 h-5 inline" alt="" /> : <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f4c4.png" className="w-5 h-5 inline" alt="" />}</div>
                     新闻
-                </div>
-                <div className={`py-3 rounded-xl text-xs font-bold ${realtimeConfig.notionEnabled ? 'bg-orange-50 text-orange-600' : 'bg-slate-50 text-slate-400'}`}>
-                    <div className="text-lg mb-1">{realtimeConfig.notionEnabled ? <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f4dd.png" className="w-5 h-5 inline" alt="" /> : <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f4cb.png" className="w-5 h-5 inline" alt="" />}</div>
-                    Notion
                 </div>
                 <div className={`py-3 rounded-xl text-xs font-bold ${realtimeConfig.feishuEnabled ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-50 text-slate-400'}`}>
                     <div className="text-lg mb-1">{realtimeConfig.feishuEnabled ? <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f4d2.png" className="w-5 h-5 inline" alt="" /> : <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/1f4cb.png" className="w-5 h-5 inline" alt="" />}</div>
@@ -3953,46 +3919,6 @@ const Settings: React.FC = () => {
               )}
 
               </>}
-              {rtUserLocationPage === 'notion' && <>
-              {/* Notion 配置 */}
-              <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                          <NotePencil size={20} weight="fill" />
-                          <span className="text-sm font-bold text-orange-700">Notion 日记</span>
-                      </div>
-                      <AwarenessSwitch aria-label="启用Notion" checked={rtNotionEnabled} onChange={e => setRtNotionEnabled(e.target.checked)} />
-                  </div>
-                  {rtNotionEnabled && (
-                      <div className="space-y-2">
-                          <div>
-                              <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Notion Integration Token</label>
-                              <ApiSecretInput value={rtNotionKey} onApply={next => setRtNotionKey(next)} className="w-full bg-white/80 border border-orange-200 rounded-xl px-3 py-2 text-sm font-mono" placeholder="ntn_... 或 secret_..." />
-                          </div>
-                          <div>
-                              <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Database ID</label>
-                              <ApiInput type="text" value={rtNotionDbId} onChange={e => setRtNotionDbId(e.target.value)} className="w-full bg-white/80 border border-orange-200 rounded-xl px-3 py-2 text-sm font-mono" placeholder="从数据库URL复制" />
-                          </div>
-                          <button onClick={testNotionApi} className="w-full py-2 bg-orange-100 text-orange-600 text-xs font-bold rounded-xl active:scale-95 transition-transform">测试Notion连接</button>
-                          {renderRtTestStatus('notion')}
-                          <div className="border-t border-orange-200/50 pt-2 mt-2">
-                              <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">笔记数据库 ID（可选）</label>
-                              <ApiInput type="text" value={rtNotionNotesDbId} onChange={e => setRtNotionNotesDbId(e.target.value)} className="w-full bg-white/80 border border-orange-200 rounded-xl px-3 py-2 text-sm font-mono" placeholder="用户日常笔记的数据库ID" />
-                              <p className="text-[10px] text-orange-500/60 leading-relaxed mt-1">
-                                  填写后角色可以偶尔看到你的笔记标题，温馨地提起你写的内容。留空则不启用。
-                              </p>
-                          </div>
-                          <p className="text-[10px] text-orange-500/70 leading-relaxed">
-                               1. 在 <a href="https://www.notion.so/my-integrations" target="_blank" className="underline">Notion开发者</a> 创建Integration（新版 Token 以 ntn_ 开头，老版以 secret_ 开头，都能用）<br/>
-                               2. 创建一个日记数据库，添加"Name"(标题)和"Date"(日期)属性<br/>
-                               3. 在数据库右上角菜单中 Connect 你的 Integration<br/>
-                               Token 保存在本机配置中；启用后，所选数据库的请求会由网络 Worker 转发，项目不主动留存日记内容。
-                          </p>
-                      </div>
-                  )}
-              </div>
-
-              </>}
               {rtUserLocationPage === 'feishu' && <>
               {/* 飞书配置 (中国区替代) */}
               <div className="space-y-3">
@@ -4007,7 +3933,7 @@ const Settings: React.FC = () => {
                   {rtFeishuEnabled && (
                       <div className="space-y-2">
                           <p className="text-[10px] text-indigo-500/70 leading-relaxed">
-                              Notion 的中国区替代方案，无需翻墙。使用飞书多维表格存储日记。
+                              使用飞书多维表格存储日记，无需额外代理。
                           </p>
                           <div>
                               <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">飞书 App ID</label>

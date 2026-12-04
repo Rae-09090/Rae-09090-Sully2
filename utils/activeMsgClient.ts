@@ -1276,7 +1276,7 @@ export const buildFirePack = async (
     userProfile,
     emojis,
     undefined,
-    { useVisionDescriptions: true, stickerVision: char.stickerVision === true, protectPendingChatTurn: true },
+    { useVisionDescriptions: true, protectPendingChatTurn: true },
   ).apiMessages);
   const systemPrompt = templateStub ? '' : await ChatPrompts.buildSystemPrompt(
     char,
@@ -1299,7 +1299,6 @@ export const buildFirePack = async (
     charName: char.name,
     userName: userProfile.name,
     translationConfig: readChatTranslationConfig(char.id),
-    htmlMode: { enabled: !!char.htmlModeEnabled, customPrompt: char.htmlModeCustomPrompt },
     thinkingChain: getThinkingChainSettings(char, userProfile),
   });
   const recentTranscript = historyMessages

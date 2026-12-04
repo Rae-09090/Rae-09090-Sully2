@@ -82,7 +82,6 @@ it('imports files and a downloaded ZIP through the manager controls and only rep
             api: { baseUrl: 'https://model.test/v1', apiKey: 'fixture', model: '测试模型' } as APIConfig,
             onChange: refresh,
             onClose: () => {},
-            onVision: async () => {},
         });
     }
     const host = document.createElement('div');

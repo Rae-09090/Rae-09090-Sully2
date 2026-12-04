@@ -1,4 +1,3 @@
-import { buildHtmlPrompt } from './htmlPrompt';
 import { buildThinkingChainPrompt, type ThinkingChainSettings } from './thinkingChainPrompt';
 import { normalizeTranslationLangLabel } from './translationLang';
 import { chatPromptBlock } from './promptChannel';
@@ -11,16 +10,14 @@ export function buildChatOutputStylePrompt(input: {
     charName: string;
     userName?: string;
     translationConfig?: { enabled: boolean; sourceLang: string; targetLang: string };
-    htmlMode?: { enabled: boolean; customPrompt?: string };
     thinkingChain?: ThinkingChainSettings;
     sarEnvelopeActive?: boolean;
 }) {
-    const { translationConfig, htmlMode, thinkingChain, sarEnvelopeActive } = input;
+    const { translationConfig, thinkingChain, sarEnvelopeActive } = input;
     const char = { name: input.charName };
     const userProfile = { name: input.userName };
     let prompt = '';
     let bilingualBlock = '';
-    let htmlBlock = '';
     let thinkingBlock = '';
     // ── 4. 双语指令注入 ───────────────────────────────────
     const sourceLang = normalizeTranslationLangLabel(translationConfig?.sourceLang);
@@ -54,13 +51,7 @@ export function buildChatOutputStylePrompt(input: {
 </翻译>`);
     }
 
-    // ── 5. HTML 卡片模式 ─────────────────────────────────
-    const htmlActive = !!htmlMode?.enabled;
-    if (htmlActive) {
-        htmlBlock = chatPromptBlock('chat.html', buildHtmlPrompt(htmlMode?.customPrompt));
-    }
-
-    // ── 6. 思考链提示词 ───────────────────────────────────
+    // ── 5. 思考链提示词 ───────────────────────────────────
     const thinkingActive = !!thinkingChain?.enabled;
     if (thinkingChain?.enabled) {
         const userName = (userProfile?.name && userProfile.name.trim()) || '用户';
@@ -68,8 +59,8 @@ export function buildChatOutputStylePrompt(input: {
         if (block) thinkingBlock = chatPromptBlock('chat.thinking', block);
     }
 
-    prompt = [bilingualBlock, htmlBlock, thinkingBlock].filter(part => part.trim()).join('\n\n');
-    return { prompt, blocks: { bilingual: bilingualBlock, html: htmlBlock, thinking: thinkingBlock }, bilingualActive, htmlActive, thinkingActive };
+    prompt = [bilingualBlock, thinkingBlock].filter(part => part.trim()).join('\n\n');
+    return { prompt, blocks: { bilingual: bilingualBlock, thinking: thinkingBlock }, bilingualActive, thinkingActive };
 }
 
 /** 与 ChatApp 已持久化的角色翻译开关和旧版全局语言回退保持一致。 */

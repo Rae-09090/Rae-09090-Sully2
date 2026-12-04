@@ -37,15 +37,18 @@ import {
     type PromptRole,
 } from '../../utils/promptChannel';
 import {
+    REGEX_CHANNELS,
     REGEX_SCOPES,
     REGEX_TIMINGS,
     createRegexRule,
     describeRegexRule,
     getRegexRules,
     getRegexRulesVersion,
+    regexChannelLabel,
     setRegexRules,
     subscribeRegexRules,
     testRegexRule,
+    type RegexChannel,
     type RegexRule,
     type RegexScope,
     type RegexTiming,
@@ -96,7 +99,6 @@ const FIELD_PLACEHOLDER_HELP: Array<{ token: string; desc: string }> = [
     { token: '{{情绪状态}}', desc: '情绪段：当前情绪底色' },
     { token: '{{日程内容}}', desc: '日程段：今天要做的事' },
     { token: '{{世界书内容}}', desc: '世界书段：触发到的条目' },
-    { token: '{{家园内容}}', desc: '家园段：小屋与宠物' },
     { token: '{{共同用户内容}}', desc: '共同用户段：群聊里的同一个用户' },
     { token: '{{私密档案内容}}', desc: '私密档案段：角色对你的私下印象' },
     { token: '{{门牌内容}}', desc: '门牌段：宫殿房间门牌' },
@@ -131,6 +133,8 @@ const PromptChannelPanel: React.FC = () => {
 
     // ── 条目展开（每一条就地编辑）──
     const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
+    const [entriesCollapsed, setEntriesCollapsed] = useState(false);
+    const [placeholdersCollapsed, setPlaceholdersCollapsed] = useState(false);
 
     const toggleExpanded = useCallback((key: string) => {
         setExpandedKeys(current => {
@@ -158,6 +162,11 @@ const PromptChannelPanel: React.FC = () => {
 
     // ── 正则 ──
     const rules = getRegexRules();
+    const [regexGroupFilter, setRegexGroupFilter] = useState('__all__');
+    const ruleGroups = useMemo(() => Array.from(new Set(rules.map(rule => (rule.group || '').trim()).filter(Boolean))), [rules]);
+    const visibleRules = regexGroupFilter === '__all__'
+        ? rules
+        : rules.filter(rule => (rule.group || '').trim() === regexGroupFilter);
     const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
     const [ruleDraft, setRuleDraft] = useState<RegexRule | null>(null);
     const [testInput, setTestInput] = useState('');
@@ -281,15 +290,12 @@ const PromptChannelPanel: React.FC = () => {
             <section className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                     <div className="text-xs font-bold">全部条目（从上到下 = 发送顺序）</div>
-                    <div className="flex gap-1">
-                        <button className={miniBtn} onClick={() => setExpandedKeys(new Set(items.map(item => item.id)))}>展开全部</button>
-                        <button className={miniBtn} onClick={() => setExpandedKeys(new Set())}>收起全部</button>
-                        {orderCustomized && <button className={miniBtn} onClick={resetPipelineOrder}>恢复默认顺序</button>}
-                    </div>
+                    <button className={miniBtn} onClick={() => setEntriesCollapsed(value => !value)}>{entriesCollapsed ? '展开' : '收起'}</button>
                 </div>
+                {!entriesCollapsed && <>
                 <p className="text-[10px] leading-4 text-slate-400">
-                    每一条都能改名、排序、停用、改正文。<strong className="text-slate-600">系统注入</strong>显示的是外壳，
-                    <code>{'{{角色身份}}'}</code> 这类占位符代表运行时填入的真实内容；<strong className="text-slate-600">条件段</strong>就是原来那一大块行为规范，按功能拆开；
+                    每一条都能改名、排序、停用、改正文。系统注入条目里，固定标题/标签/说明可以直接改删，
+                    <code>{'{{角色名}}'}</code> 这类段内占位符只代表运行时数据；<strong className="text-slate-600">条件段</strong>就是原来那一大块行为规范，按功能拆开；
                     <strong className="text-slate-600">分隔条</strong>以下的内容会放到历史消息之后（时间 / 召回 / 情绪 / 日程）。
                 </p>
                 <ol className="space-y-2">
@@ -416,26 +422,36 @@ const PromptChannelPanel: React.FC = () => {
                         </li>)}
                     </ul>
                 </details>
+                </>}
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-3 space-y-3">
-                <div className="text-xs font-bold">占位符</div>
+                <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold">占位符</div>
+                    <button className={miniBtn} onClick={() => setPlaceholdersCollapsed(value => !value)}>{placeholdersCollapsed ? '展开' : '收起'}</button>
+                </div>
+                {!placeholdersCollapsed && <>
                 <div className="text-[10px] leading-4 text-slate-400">
                     字段宏可以重复写（角色名、你的名字、设定）；整段注入的令牌全局只该出现一次，重复会让同一段内容发两遍。点一下复制，粘到任意条目的正文里。
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                    {PLACEHOLDER_HELP.map(item => <button key={item.token} onClick={() => copyToken(item.token)} className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-left">
-                        <code className="block truncate text-[10px] text-slate-700">{item.token}</code>
-                        <span className="text-[9px] text-slate-400">{copiedToken === item.token ? '已复制' : item.desc}</span>
-                    </button>)}
-                </div>
-                <div className="text-[10px] font-bold text-slate-500">段内字段占位符（只替代数据，固定文案直接写在段里）</div>
-                <div className="grid grid-cols-2 gap-1.5">
-                    {FIELD_PLACEHOLDER_HELP.map(item => <button key={item.token} onClick={() => copyToken(item.token)} className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-left">
-                        <code className="block truncate text-[10px] text-slate-700">{item.token}</code>
-                        <span className="text-[9px] text-slate-400">{copiedToken === item.token ? '已复制' : item.desc}</span>
-                    </button>)}
-                </div>
+                <details className="rounded-xl border border-slate-100 bg-slate-50/60 p-2">
+                    <summary className="cursor-pointer text-[10px] font-bold text-slate-500">字段宏（可重复写在任意条目里）</summary>
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        {PLACEHOLDER_HELP.map(item => <button key={item.token} onClick={() => copyToken(item.token)} className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-left">
+                            <code className="block truncate text-[10px] text-slate-700">{item.token}</code>
+                            <span className="text-[9px] text-slate-400">{copiedToken === item.token ? '已复制' : item.desc}</span>
+                        </button>)}
+                    </div>
+                </details>
+                <details className="rounded-xl border border-slate-100 bg-slate-50/60 p-2">
+                    <summary className="cursor-pointer text-[10px] font-bold text-slate-500">段内字段占位符（只替代数据，固定文案直接写在段里）</summary>
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        {FIELD_PLACEHOLDER_HELP.map(item => <button key={item.token} onClick={() => copyToken(item.token)} className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5 text-left">
+                            <code className="block truncate text-[10px] text-slate-700">{item.token}</code>
+                            <span className="text-[9px] text-slate-400">{copiedToken === item.token ? '已复制' : item.desc}</span>
+                        </button>)}
+                    </div>
+                </details>
                 <details className="rounded-xl border border-slate-100 bg-slate-50/60 p-2">
                     <summary className="cursor-pointer text-[10px] font-bold text-slate-500">全部系统注入令牌（每个只用一次）</summary>
                     <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -445,6 +461,7 @@ const PromptChannelPanel: React.FC = () => {
                         </button>)}
                     </div>
                 </details>
+                </>}
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-3 space-y-3">
@@ -506,7 +523,7 @@ const PromptChannelPanel: React.FC = () => {
                         <summary className="cursor-pointer text-[11px] font-bold text-slate-600">② 易变段：历史之后的状态 / 模式切回 / 收尾钢印（{preview.volatileState.length.toLocaleString()} 字）</summary>
                         <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-5 text-slate-600">{preview.volatileState || '（这一次没有易变段内容）'}</pre>
                     </details>
-                    <p className="text-[10px] leading-4 text-slate-400">模型实际读到的顺序：① → 历史消息（另有 {preview.chatCount} 条自定义注入按深度插在里面）→ ②。收尾钢印、模式切回、双语 / HTML / 思维链都在顺序表里，位置由你排。</p>
+                    <p className="text-[10px] leading-4 text-slate-400">模型实际读到的顺序：① → 历史消息（另有 {preview.chatCount} 条自定义注入按深度插在里面）→ ②。收尾钢印、模式切回、双语 / 思维链都在顺序表里，位置由你排。</p>
                 </div>}
             </section>
         </>}
@@ -555,13 +572,20 @@ const PromptChannelPanel: React.FC = () => {
                     <button className={primaryBtn} onClick={beginNewRule}>新增规则</button>
                 </div>
 
+                {ruleGroups.length > 0 && <div className="flex flex-wrap gap-1.5">
+                    <button onClick={() => setRegexGroupFilter('__all__')} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${regexGroupFilter === '__all__' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-500'}`}>全部（{rules.length}）</button>
+                    {ruleGroups.map(group => <button key={group} onClick={() => setRegexGroupFilter(group)} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${regexGroupFilter === group ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-500'}`}>{group}（{rules.filter(rule => (rule.group || '').trim() === group).length}）</button>)}
+                </div>}
+
                 {rules.length === 0 && <p className="text-[10px] text-slate-400">还没有规则。可以试试：查找 `\([^)]*\)`、替换为空，作用是「显示时」把括号动作去掉。</p>}
 
-                {rules.map(rule => <div key={rule.id} className="border-t border-slate-100 pt-2">
+                {visibleRules.map(rule => <div key={rule.id} className="border-t border-slate-100 pt-2">
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <span className={`${chip} ${rule.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>{rule.enabled ? '启用' : '停用'}</span>
+                                <span className={`${chip} bg-violet-50 text-violet-600`}>{regexChannelLabel(rule.channel)}</span>
+                                {rule.group && <span className={`${chip} bg-slate-100 text-slate-500`}>{rule.group}</span>}
                                 <strong className="truncate text-[11px]">{rule.name}</strong>
                             </div>
                             <p className="mt-1 text-[10px] text-slate-400">{describeRegexRule(rule)}</p>
@@ -585,6 +609,15 @@ const PromptChannelPanel: React.FC = () => {
                     </div>
                 </div>
                 <label className="block"><span className={label}>名称</span><input value={ruleDraft.name} onChange={event => patchRule({ name: event.target.value })} className={field} /></label>
+                <div className="grid grid-cols-2 gap-2">
+                    <label className="block"><span className={label}>分组（可留空）</span><input value={ruleDraft.group || ''} onChange={event => patchRule({ group: event.target.value })} placeholder="如：格式清理" className={field} /></label>
+                    <label className="block"><span className={label}>生效于</span>
+                        <select value={ruleDraft.channel || 'global'} onChange={event => patchRule({ channel: event.target.value as RegexChannel })} className={field}>
+                            {REGEX_CHANNELS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                        </select>
+                        <p className="mt-1 text-[10px] leading-4 text-slate-400">{REGEX_CHANNELS.find(item => item.id === (ruleDraft.channel || 'global'))?.hint}</p>
+                    </label>
+                </div>
                 <div>
                     <span className={label}>作用范围（可多选）</span>
                     <div className="mt-1 flex flex-wrap gap-2">
@@ -639,7 +672,7 @@ const PromptChannelPanel: React.FC = () => {
                 <p className="mt-1 text-[10px] leading-5 text-slate-500">
                     从上到下就是模型读到的顺序。<strong>系统注入</strong>的标题、标签、说明等固定文案直接写在条目正文里，可以改可以删；运行时数据用段内占位符插进来。
                     <strong>条件段</strong>是行为规范按功能拆开的小块，关掉哪段就不发哪段；<strong>分隔条</strong>以下的内容会放在历史消息之后，天然更靠近模型开口的位置。
-                    旧版的气泡格式、模式切回、双语 / HTML / 思维链和收尾钢印也都在这个表里，不再有表外入口。
+                    旧版的模式切回、双语 / 思维链和收尾钢印也都在这个表里，不再有表外入口。
                 </p>
             </div>
             <div>

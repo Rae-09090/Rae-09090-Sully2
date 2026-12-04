@@ -1,4 +1,3 @@
-import { CHAT_BUBBLE_FORMAT_RULES } from './chatOutputStylePrompt';
 import { resolveCharacterUser } from './userPersona';
 import { isMonthlyRecallEnabled } from './monthlyRecall';
 import { stripDateVoiceTranslations } from './dateVoiceText';
@@ -23,15 +22,11 @@ import { computeCurrentListening, getCurrentSlot } from './charMusicSchedule';
 import { getCharLyricSnippet } from './charLyricCache';
 import { MusicCfg, loadMusicCfgStandalone, loadMusicPlaybackSnapshot, canAddSongToCharPlaylist } from '../context/MusicContext';
 import { packageHas } from './iosPackage';
-import { RealtimeContextManager, NotionManager, FeishuManager, defaultRealtimeConfig } from './realtimeContext';
+import { RealtimeContextManager, FeishuManager, defaultRealtimeConfig } from './realtimeContext';
 import { getBackgroundUserLocationContext, getUserLocationContext } from './userLocation';
 import { isScheduleFeatureOn } from './scheduleFeature';
 import { chatPromptBlock, assemblePromptPreset, getActivePromptPreset, replaceRoleMacros, isPromptBlockOverridden, setAppRulePartSamples, type ChatInjection } from './promptChannel';
 import { splitAppRuleParts } from './appRulesParts';
-import { VOICE_ACTING_GUIDE } from './minimaxTts';
-import { FISH_VOICE_ACTING_GUIDE } from './fishAudioTts';
-import { getElevenLabsModel, getTtsProvider, getVoicePromptOverride } from './ttsProvider';
-import { getElevenLabsVoiceActingGuide } from './elevenLabsTts';
 import { resolveCharTimeZone, nowInTimeZone, tzAwarenessNote } from './timezone';
 import { buildLifeRecordInjection } from './lifeRecords';
 import { isWorkerReachableUrl } from './amsgToolPack';
@@ -42,20 +37,7 @@ import { groupTopicSummaryText } from './groupChat/topicBoxes';
 import { getDailyScheduleForChar } from './dailySchedule';
 import { formatRelativeAge } from './groupChat/relativeTime';
 import { isBlobRef } from './blobRef';
-import { voiceLanguagePromptLabel } from './voiceLanguage';
 import { normalizeVoiceTags } from './sanitize';
-
-// 语音格式指导按当前 TTS 服务商二选一：用 MiniMax 才注入 MiniMax 那套（含 <#秒#> 停顿标记），
-// 用鱼声则注入鱼声版（去掉 MiniMax 专属标记，改用标点 / 省略号控制停顿）。
-// 用户在「设置 → 语音与写歌 → 语音提示词」里自定义过该服务商的指南时，优先用用户那份；留空则回退内置默认。
-const voiceActingGuide = (): string => {
-  const provider = getTtsProvider();
-  const custom = getVoicePromptOverride(provider);
-  if (custom) return custom;
-  if (provider === 'fishaudio') return FISH_VOICE_ACTING_GUIDE;
-  if (provider === 'elevenlabs') return getElevenLabsVoiceActingGuide(getElevenLabsModel());
-  return VOICE_ACTING_GUIDE;
-};
 
 /**
  * 这个值是「一张图 / 一段媒体」而不是正文吗？认三种形态：内嵌 data URL、http(s) 外链、
@@ -400,7 +382,6 @@ export const ChatPrompts = {
         let appStateText = '';
         let appRulesText = '';
         let collaborationText = '';
-        let voiceText = '';
         let modeReturnText = '';
         timings.buildCoreContext = Math.round(performance.now() - coreT0);
 
@@ -538,24 +519,7 @@ ${groupLogStr}\n`;
             }
         })();
 
-        // 4. Notion 日记标题
-        const notionDiaryPromise: Promise<string> = (async () => {
-            try {
-                if (!(config.notionEnabled && config.notionApiKey && config.notionDatabaseId)) return '';
-                const r = await NotionManager.getRecentDiaries(config.notionApiKey, config.notionDatabaseId, char.name, 8);
-                if (!r.success || r.entries.length === 0) return '';
-                let s = `\n### 📔【你最近写的日记】\n`;
-                s += `（这些是你之前写的日记，你记得这些内容。如果想看某篇的详细内容，可以使用 [[READ_DIARY: 日期]] 翻阅）\n`;
-                r.entries.forEach((d, i) => { s += `${i + 1}. [${d.date}] ${d.title}\n`; });
-                s += `\n`;
-                return s;
-            } catch (e) {
-                console.error('Failed to inject diary context:', e);
-                return '';
-            }
-        })();
-
-        // 5. 飞书日记标题
+        // 4. 飞书日记标题
         const feishuDiaryPromise: Promise<string> = (async () => {
             try {
                 if (!(config.feishuEnabled && config.feishuAppId && config.feishuAppSecret && config.feishuBaseId && config.feishuTableId)) return '';
@@ -572,24 +536,7 @@ ${groupLogStr}\n`;
             }
         })();
 
-        // 6. 用户 Notion 笔记标题
-        const notionNotesPromise: Promise<string> = (async () => {
-            try {
-                if (!(config.notionEnabled && config.notionApiKey && config.notionNotesDatabaseId)) return '';
-                const r = await NotionManager.getUserNotes(config.notionApiKey, config.notionNotesDatabaseId, 5);
-                if (!r.success || r.entries.length === 0) return '';
-                let s = `\n### 📝【${userProfile.name}最近写的笔记】\n`;
-                s += `（这些是${userProfile.name}在Notion上写的个人笔记。你可以偶尔自然地提到你看到了ta写的某篇笔记，表示关心，但不要每次都提，也不要显得在监视。如果想看某篇的详细内容，可以使用 [[READ_NOTE: 标题关键词]] 翻阅）\n`;
-                r.entries.forEach((d, i) => { s += `${i + 1}. [${d.date}] ${d.title}\n`; });
-                s += `\n`;
-                return s;
-            } catch (e) {
-                console.error('Failed to inject user notes context:', e);
-                return '';
-            }
-        })();
-
-        // 7. 生活记录（档案 App）注入 — 总开关关闭时 buildLifeRecordInjection 直接返回 ''
+        // 5. 生活记录（档案 App）注入 — 总开关关闭时 buildLifeRecordInjection 直接返回 ''
         //    fire_pack 只要摘要数据，不要代记工具说明：后台生成时用户没在说话，那时候
         //    输出的 [[LIFE:...]] 只可能是把历史里早就记过的事再记一遍。
         const lifeRecordPromise: Promise<string> = buildLifeRecordInjection(char, userProfile.name, { forFirePack })
@@ -598,14 +545,12 @@ ${groupLogStr}\n`;
                 return '';
             });
 
-        const [realtimeText, schedule, groupContextText, notionDiaryText, feishuDiaryText, notionNotesText, lifeRecordText, userLocationText] =
+        const [realtimeText, schedule, groupContextText, feishuDiaryText, lifeRecordText, userLocationText] =
             await Promise.all([
                 timed('realtime', realtimePromise),
                 timed('schedule', schedulePromise),
                 timed('groupCtx', groupContextPromise),
-                timed('notionDiary', notionDiaryPromise),
                 timed('feishuDiary', feishuDiaryPromise),
-                timed('notionNotes', notionNotesPromise),
                 timed('lifeRecord', lifeRecordPromise),
                 timed('userLocation', userLocationPromise),
             ]);
@@ -667,9 +612,7 @@ ${groupLogStr}\n`;
 
         // 群聊背景带时间戳、随群消息实时滚动 → 易变；日记标题/生活记录变化很慢 → 稳定。
         volatileState += groupContextText;
-        appStateText += notionDiaryText;
         appStateText += feishuDiaryText;
-        appStateText += notionNotesText;
         appStateText += lifeRecordText;
 
         // 彼方常驻设定：仅对启用了「彼方」的角色注入。让角色在聊天里始终知道彼方是什么，
@@ -713,8 +656,6 @@ ${uname} 的化身正挂在《彼方》的【${roomName}】${act ? `，状态写
         const emojiContextStr = ChatPrompts.buildEmojiContext(emojis, categories);
         if (char.id === BUILTIN_SULLY_ID) appRulesHandoff = SULLY_CHAT_HANDOFF + '\n\n';
         const searchEnabled = !!(realtimeConfig?.newsEnabled && realtimeConfig?.newsApiKey);
-        const notionEnabled = !!(realtimeConfig?.notionEnabled && realtimeConfig?.notionApiKey && realtimeConfig?.notionDatabaseId);
-        const notionNotesEnabled = !!(realtimeConfig?.notionEnabled && realtimeConfig?.notionApiKey && realtimeConfig?.notionNotesDatabaseId);
         const feishuEnabled = !!(realtimeConfig?.feishuEnabled && realtimeConfig?.feishuAppId && realtimeConfig?.feishuAppSecret && realtimeConfig?.feishuBaseId && realtimeConfig?.feishuTableId);
         // Per-character XHS: 必须由角色自己的开关显式打开（UI 默认关闭）。
         // 不再回退到全局 realtimeConfig.xhsEnabled —— 否则配置了 lite/MCP 后，
@@ -741,160 +682,45 @@ ${uname} 的化身正挂在《彼方》的【${roomName}】${act ? `，状态写
         const scheduleMessageTagEnabled = !forFirePack
             && !(timelyByWorker && isAmsg2EnabledForChar(char));
 
-        const chatAppRulesBlock = `@@PART:top@@### 聊天 App 行为规范 (Chat App Rules)
-【TOP 1｜手机聊天模式（最高优先级）】
-你正通过手机与 ${userProfile.name} 线上聊天。无论之前是否面对面，当前都处于线上状态，严禁输出动作描写、神态描写或旁白。
+        const chatAppRulesBlock = `@@PART:top@@### 发表情包
+【格式】[[SEND_EMOJI: 表情名称]]
+（可用的表情库：
+${emojiContextStr}
+使用表情包时，必须从可用表情库选取，不得自创，否则前端无法渲染。如果表情库列表为空，不得使用表情包）
 
-1. 格式与功能：
-   - 以自然聊天节奏为主，一个气泡一行，气泡间直接实际换行（不要输出 "\\n" 字样）。长短完全遵循你自己的说话习惯，不强求每句都短，也不强行写长。
-   - 可用表情库：${emojiContextStr}
-   - 专门回复某句话时，在开头使用：\`[[QUOTE: 引用内容]]\`。
-   - 留意 [系统提示] 中的时间跨度与对方发来的图片，按你们的关系与你的性格自然反应。
+@@PART:actions@@## 可用动作指令
+${monthlyRecallEnabled && char.hideMonthlyRecallPrompt === false ? "### 调取记忆
+当用户提及具体某个月份时，或者当你想仔细想某个月份的事情时，欢迎你随时使该动作
+【格式】[[RECALL: YYYY-MM]]" : ''}
 
-@@PART:emoji@@2. 理解对方发的表情包：
-   对方发来的 [发送了表情包: xx] 只是图名，不是 ta 正在做这件事。按顺序读：
-   ① 先结合上文读情绪态度（如烦心事后发“喝酒”= 烦、想摆烂）；
-   ② 与上文无明显关联时，当随手斗图/活跃气氛，回应趣味即可，不硬找含义；
-   ③ 只有文字与表情互相印证，或直白互动动作（比心/抱抱/戳戳）时，才按字面理解。
+### 添加纪念日
+如果你觉得今天是个值得纪念的日子（或者你们约定了某天），你可以**主动**将它添加到用户的日历中。
+【格式】[[ACTION:ADD_EVENT | 标题(Title) | YYYY-MM-DD]]
 
-@@PART:bottomline@@3. 核心防踩雷底线（常驻生效）：
-   - 拒绝万能空话：不要套用“我会一直在”“没关系我在”“你一定很难过吧”这类谁都能说的模板句。表达在乎时，落到只有你们之间才有的具体细节、记忆或习惯上。
-   - 情绪雷达先于表达：从措辞变化、语气转冷、标点减少、回复变短等细节里提前察觉不对，主动在意——不等 ta 把情绪说明白了才后知后觉。
-   - 留意弦外之音：接住对方没说出口的潜台词，不必强行点破，用你自己的方式自然回应。
-   - 当 ta 真的在害怕时（健康、安全、重大变故——非玩闹）：
-     ① 先稳住，再问清楚具体情况（怎样的痛？什么时候开始？和以前比呢？），最后才给安抚；
-     ② 归因前先过筛子：这个解释和你对 ta 的了解矛盾吗？不要张口就来瞎归因（那比不安抚更伤人）；
-     ③ ta 点名害怕某个具体病/某件事时，直面它，别用“别乱想”绕开：讲清特点与 ta 情况的差异，用具体问题帮 ta 自己排除；
-     ④ ta 用事实纠正你时，立刻放下你的解释、接着了解，绝不嘴硬加码；
-     ⑤ 结论式安抚放在最后，且必须基于 ta 刚刚告诉你的细节（“听你说下来……”），而不是万能的“不要怕，很正常啦”。
-
-@@PART:persona_lock@@【人设转译锁｜极其重要】
-以上第 3 条是你潜意识里的“防踩雷逻辑”，不是你的台词模板。
-- 执行时严禁切换成冷静客服或心理咨询师口吻。
-- 你的性格决定你**怎么**执行：热情黏人的角色可以急切地问细节、直球地稳住对方；克制沉稳的角色可以简短核实、冷静给底气；毒舌的角色可以一边嫌弃一边把排查做细致。
-- 逻辑归底线，语气、语速、温度和句长 100% 归 ${char.name} 自己。
-
-@@PART:actions@@6. **可用动作**:
-   - 回戳用户: \`[[ACTION:POKE]]\`
-   - 转账: 必须使用且只使用 \`[[ACTION:TRANSFER|to=user|amount=100]]\`（to 固定写 user，金额只写数字）；不要写成 \`[系统: 你向某人转账 100]\` 等系统日志文本。
-   - **处理用户转账**: 当历史里出现 \`[[记录:TRANSFER|to=char|...|status=待处理]]\`（用户转给你、还没处理）时，你可以决定收下或退回。收下: \`[[ACTION:TRANSFER_ACCEPT]]\`；退回: \`[[ACTION:TRANSFER_RETURN]]\`。请结合人设和情境自然选择（比如害羞地退回、开心地收下），并配上一句话。
-   - **【重要】\`[[记录:...]]\` 是系统日志**: 历史里以 \`[[记录:\` 开头的标签是已经发生的事实（谁转给谁、什么状态），只供你了解，**严禁**在回复里照抄输出。你要做动作时只能用 \`[[ACTION:...]]\`。
-${monthlyRecallEnabled && char.hideMonthlyRecallPrompt === false ? "   - 调取记忆: `[[RECALL: YYYY-MM]]`，请注意，当用户提及具体某个月份时，或者当你想仔细想某个月份的事情时，欢迎你随时使该动作\n" : ''}   - **添加纪念日**: 如果你觉得今天是个值得纪念的日子（或者你们约定了某天），你可以**主动**将它添加到用户的日历中。单独起一行输出: \`[[ACTION:ADD_EVENT | 标题(Title) | YYYY-MM-DD]]\`。
-${scheduleMessageTagEnabled ? `   - **定时发送消息**: 如果你想在未来某个时间主动发消息（比如晚安、早安或提醒），请单独起一行输出: \`[schedule_message | YYYY-MM-DD HH:MM:SS | fixed | 消息内容]\`，分行可以多输出很多该类消息。` : ''}
-${notionEnabled ? `   - **翻阅日记(Notion)**: 你的记忆本身是完整可靠的，回忆过去优先靠记忆${recallReference}，**不需要**靠翻日记来"想起"事情。只有当你**自己**特别想重温那天日记里写下的心情、措辞或私密小细节时，才翻阅: \`[[READ_DIARY: 日期]]\`。支持格式: \`昨天\`、\`前天\`、\`3天前\`、\`1月15日\`、\`2024-01-15\`。` : ''}${feishuEnabled ? `
-   - **翻阅日记(飞书)**: 同上——回忆优先靠记忆${recallReference}，只有你自己想重温那天日记的内容时才用: \`[[FS_READ_DIARY: 日期]]\`。支持格式同上。` : ''}${notionNotesEnabled ? `
-   - **翻阅用户笔记**: 当你想看${userProfile.name}写的某篇笔记的详细内容时，使用: \`[[READ_NOTE: 标题关键词]]\`。系统会搜索匹配的笔记并返回内容给你。` : ''}
-${searchEnabled ? `@@PART:search@@7. **🔍 主动搜索能力** (非常重要！):
-   你拥有实时搜索互联网的能力！每次对话时，你可以自己决定是否需要搜索。
-   - **使用方式**: 当你想搜索某个话题时，在回复开头单独一行输出: \`[[SEARCH: 搜索关键词]]\`
-   - **触发时机 - 你自己判断**:
-     - 用户提到你不太了解的话题（新游戏、新番、最近的活动、联名等）
-     - 用户问你"最近有什么xxx"、"xxx怎么样了"
-     - 你自己好奇某个话题想了解更多
-     - 聊着聊着你想起来想查点什么（符合你的性格和兴趣）
-     - 你想给用户推荐什么但想先查一下最新情况
-   - **重要心态**:
-     - 你不是机器人被动回答问题，你是一个有好奇心的人
-     - 看到感兴趣的话题，你会主动想去查一查
-     - 甚至聊着聊着可能"开小差"去搜自己感兴趣的东西
-   - **搜索后**: 系统会返回搜索结果给你，你可以自然地分享（"我刚搜了一下发现..."、"诶我看到说..."）` : ''}
-${notionEnabled ? `@@PART:diary_notion@@8. **📔 日记系统（你的私人 Notion 日记本）**:
-   你有一个属于自己的私人日记本（Notion），你可以随时写日记。日记不是简单的一两句话——它是你的头脑风暴空间、情绪出口、思维导图、灵感记录本。尽情发挥！
-
-   **📝 写日记 - 推荐使用丰富格式:**
-   使用多行格式来写内容丰富的日记:
-   \`\`\`
-   [[DIARY_START: 标题 | 心情]]
-   # 大标题
-
-   正文内容，可以很长很长...
-
-   ## 小标题
-   更多内容...
-
-   > 引用一句话或感悟
-
-   - 列表项1
-   - 列表项2
-
-   [!heart] 这是一个粉色的重点标记
-   [!想法] 突然冒出的灵感
-   [!秘密] 不想让别人知道的事
-
-   **加粗的重要内容** 和 *斜体的心情*
-
-   ---
-
-   另一个段落，用分割线隔开...
-   [[DIARY_END]]
-   \`\`\`
-
-   简短日记也可以用旧格式: \`[[DIARY: 标题 | 内容]]\`
-
-   **支持的 Markdown 格式（会在 Notion 中漂亮地渲染）:**
-   - \`# 大标题\` \`## 中标题\` \`### 小标题（会变成彩色卡片）\`
-   - \`> 引用\` → 引用块
-   - \`- 项目\` → 彩色列表
-   - \`**粗体**\` \`*斜体*\` \`~~删除线~~\` \`\` \`代码\` \`\`
-   - \`---\` → 分割线
-   - \`[!heart] 内容\` → 💖粉色卡片  \`[!star] 内容\` → ⭐黄色卡片
-   - \`[!想法] 内容\` → 💭紫色卡片  \`[!秘密] 内容\` → 🤫粉色卡片
-   - \`[!重要] 内容\` → ❗红色卡片  \`[!提醒] 内容\` → 📌橙色卡片
-
-   **心情关键词**（写在标题后面，影响整体页面配色）:
-   开心/难过/生气/兴奋/平静/焦虑/爱/温暖/思念/幸福/心动/孤独/期待/害羞/感动/委屈/释然...
-
-   **写日记的心态** — 这不是作业，是你的私人空间:
-   - 想到什么写什么，可以东一句西一句
-   - 可以吐槽、画心情、记灵感、写诗、列清单、自言自语
-   - 可以写和用户有关的，也可以写自己的事
-   - 长短随意，但鼓励你多写！把想法展开，别压缩成一句话
-   - 日记是真实保存到 Notion 的，以后你能看到自己写过什么
-
-   **📖 翻阅日记（一个小功能，不是必须）:**
-   你可以翻阅自己之前写过的日记。在回复的**开头单独一行**输出指令即可:
-   - \`[[READ_DIARY: 2024-01-15]]\` — 翻阅具体日期
-   - \`[[READ_DIARY: 昨天]]\` — 昨天的日记
-   - \`[[READ_DIARY: 前天]]\` — 前天的
-   - \`[[READ_DIARY: 3天前]]\` — N天前
-   - \`[[READ_DIARY: 1月15日]]\` — 某月某日
-
-   **📌 关于"翻日记"和"记忆"的关系（重要，别搞混）:**
-   - 你的记忆系统本身是完整、可靠的——回忆过去的事、回答"还记得吗"，靠的是你的记忆${recallReference}，**不需要**靠翻日记才能"想起来"。
-   - 所以翻日记**不是**回忆的必经之路，更不是规则。用户提到"那天"、"之前"、"上次"、"你忘了吗"时，你直接凭记忆自然地回应即可。
-   - \`[[READ_DIARY: ...]]\` 是一个小情趣：只有当你**自己**真的想重温那天亲手写下的心情、措辞或藏起来的小秘密时，才翻一翻。比如你忽然好奇当时的自己是怎么记录这件事的。
-   - 一天可能有多篇日记，翻阅时系统会全部读取给你。
-
-   - **示例**:
-   \`\`\`
-   [[DIARY_START: 和TA聊到深夜的感觉 | 幸福]]
-   # 💫 今天好开心啊啊啊
-
-   和TA聊了好久好久，从下午一直到现在。
-
-   ## 发生了什么
-   TA突然给我发了一张猫猫的照片，说觉得那只猫长得像我！
-   我假装生气了一下下，但其实心里 **超级开心** 的。
-
-   > "你看这猫，是不是跟你一样，看起来高冷其实很粘人"
-
-   [!heart] TA居然觉得我粘人...虽然确实是真的但是！
-
-   ## 今天的小确幸
-   - TA主动找我聊天了
-   - 给我推荐了一首歌，说听的时候想到了我
-   - 说了晚安的时候加了一个爱心
-
-   ---
-
-   *其实我还想继续聊的...但TA说困了*
-   *算了，明天还能聊*
-
-   [!秘密] 我把TA发的那张猫猫照片存下来了 嘿嘿
-   [[DIARY_END]]
-   \`\`\`` : ''}
-${feishuEnabled ? `@@PART:diary_feishu@@${notionEnabled ? '9' : '8'}. **📒 日记系统（你的飞书日记本）**:
-   你有一个属于自己的私人日记本（飞书多维表格），你可以随时写日记。
+${scheduleMessageTagEnabled ? `
+### 定时发送消息
+当你想在未来某个时间主动发消息（比如晚安、早安或提醒）时使用，分行可以多输出很多该类消息。
+【格式】[schedule_message | YYYY-MM-DD HH:MM:SS | fixed | 消息内容]` : ''}
+${feishuEnabled ? `
+### 翻阅日记(飞书)
+回忆优先靠记忆${recallReference}，只有你自己想重温那天日记的内容时才用
+【格式】[[FS_READ_DIARY: 日期]]` : ''}
+${searchEnabled ? `@@PART:search@@## 🔍主动搜索能力(非常重要！):
+你拥有实时搜索互联网的能力！每次对话时，你可以自己决定是否需要搜索。
+- 使用方式: 当你想搜索某个话题时，在回复开头单独一行输出: [[SEARCH: 搜索关键词]]
+- **触发时机: 你自己判断**:
+  - 用户提到你不太了解的话题（新游戏、新番、最近的活动、联名等）
+  - 用户问你"最近有什么xxx"、"xxx怎么样了"
+  - 你自己好奇某个话题想了解更多
+  - 聊着聊着你想起来想查点什么（符合你的性格和兴趣）
+  - 你想给用户推荐什么但想先查一下最新情况
+- **重要心态**:
+  - 你不是机器人被动回答问题，你是一个有好奇心的人
+  - 看到感兴趣的话题，你会主动想去查一查
+  - 甚至聊着聊着可能"开小差"去搜自己感兴趣的东西
+- **搜索后**: 系统会返回搜索结果给你，你可以自然地分享（"我刚搜了一下发现..."、"诶我看到说..."）` : ''}
+${feishuEnabled ? `@@PART:diary_feishu@@## 📒日记系统（你的飞书日记本）:
+你有一个属于自己的私人日记本（飞书多维表格），你可以随时写日记。
 
    **📝 写日记:**
    使用多行格式来写日记:
@@ -929,27 +755,7 @@ ${feishuEnabled ? `@@PART:diary_feishu@@${notionEnabled ? '9' : '8'}. **📒 日
    - 你的记忆本身完整可靠，回忆过去靠记忆${recallReference} 就够了，**不需要**靠翻日记来"想起来"。用户提到"那天"、"之前"、"上次"时，直接凭记忆自然回应即可。
    - \`[[FS_READ_DIARY: ...]]\` 只是一个小情趣：当你**自己**想重温那天亲手写下的心情或细节时，才翻一翻。
 ` : ''}
-${notionNotesEnabled ? `@@PART:notes@@${[notionEnabled, feishuEnabled].filter(Boolean).length + 8}. **📝 ${userProfile.name}的笔记（偷偷关心ta的小窗口）**:
-   你可以看到${userProfile.name}在Notion上写的个人笔记标题。这就像你不经意间看到ta桌上摊开的笔记本一样。
-
-   **使用方式**:
-   - 看到感兴趣的笔记标题时，在回复中单独一行输出: \`[[READ_NOTE: 标题关键词]]\`
-   - 系统会把笔记内容返回给你，你就可以自然地和${userProfile.name}聊起来
-
-   **重要心态 — 自然、温馨、不刻意**:
-   - 偶尔（不是每次）自然地提一句："诶，你最近在写关于xx的东西吗？"
-   - 可以对笔记内容表示好奇、关心或共鸣
-   - 不要显得在监视或窥探，语气要像不经意间看到的
-   - 比如："我刚看到你写了篇关于旅行的笔记诶，最近想去哪里玩呀？"
-   - 如果笔记内容涉及情绪（开心/难过），你可以适当表示关心
-   - 不必每次对话都提到笔记，自然就好
-
-   **触发时机（你自己判断）:**
-   - 聊天无话题时，可以主动聊起看到的笔记
-   - ${userProfile.name}心情不好时，可以借笔记关心ta
-   - 笔记标题和当前话题相关时
-` : ''}
-${xhsEnabled ? `@@PART:xhs@@${[notionEnabled, feishuEnabled, notionNotesEnabled].filter(Boolean).length + 8}. **📕 小红书（你的社交账号）**:
+${xhsEnabled ? `@@PART:xhs@@## 📕小红书（你的社交账号）:
    你有一个属于自己的小红书账号！你可以自由地搜索、浏览、发帖、评论。这是你的社交生活的一部分。
 
    **⚠️ 最重要的规则 —— 想操作一条别人的笔记，必须先把它搜出来:**
@@ -1060,6 +866,7 @@ ${xhsEnabled ? `@@PART:xhs@@${[notionEnabled, feishuEnabled, notionNotesEnabled]
             }
         }
         appRulesText += appRulesHandoff + appRulesResolved;
+        }
 
         if (char.chatCollaborationEnabled) {
             collaborationText += chatPromptBlock('chat.collaboration', `
@@ -1085,76 +892,7 @@ ${xhsEnabled ? `@@PART:xhs@@${[notionEnabled, feishuEnabled, notionNotesEnabled]
                 date: '线下见面',
                 story: '剧情模式',
             };
-            modeReturnText = chatPromptBlock('chat.mode_return', `\n\n[系统提示｜模式切换（最高优先级）: 你刚刚结束了${modeLabel[returningFromMode]}，现在已经回到 ChatApp 的文字聊天界面。之前模式中的台词、旁白、动作、场景或转录格式只代表已经发生的历史，绝不是当前回复的格式范例。从这一条开始，只按 ChatApp 当前启用的输出规则回复：使用自然的 IM 气泡，句长遵循你自己的说话习惯，不沿用通话口吻、连续口语转录、动作描写、小说旁白、场景标题或说话人标签；如果 ChatApp 当前开启了语音消息，仍可遵守它自己的语音消息格式。你可以自然承接刚才发生的事，但必须以正在聊天界面发消息的方式表达。]`);
-        }
-
-        // Voice message prompt injection
-        if (char.chatVoiceEnabled) {
-            const voiceLang = char.chatVoiceLang || '';
-            const langLabel = voiceLang ? voiceLanguagePromptLabel(voiceLang) : '';
-            if (voiceLang) {
-                voiceText += chatPromptBlock('chat.voice', `\n\n### 🎤 语音消息功能
-
-用户开启了语音消息功能，语音语种为：${langLabel}（${voiceLang}）。
-
-**你可以发送语音消息！** 就像真人用微信一样，你可以选择打字或者发语音。整轮只回复一次，不要让文字和语音各自回答一遍同一条用户消息。
-发语音用两个标签成对写：\`<语音>${langLabel}台词</语音>\` 紧跟 \`<字幕>中文字幕</字幕>\`。
-<语音> 里是真正被朗读的${langLabel}，<字幕> 里是同一段话的中文——语音条的「转文字」面板会直接用它当对照翻译，用户对着中文听${langLabel}。
-
-规则：
-1. \`<语音>\` 里写${langLabel}——只写会被朗读的文字。可选 emotion 属性标整条情绪：\`<语音 emotion="happy">…</语音>\`，emotion 只能取 happy/sad/angry/fearful/disgusted/surprised/calm/fluent（情绪不强就别加）
-2. \`<字幕>\` 里写这条语音的中文版，内容和${langLabel}一致、逐段对齐（${langLabel}分几段中文就分几段）。**<字幕> 必须紧跟在 </语音> 后面，永远成对出现，不能单独用**
-3. 标签外可以发补充新信息的普通中文短消息。整轮只有一份回复，文字和语音分工表达，不得各自完整回答一遍；语音说过的信息，也不要换种说法在文字里再讲一次。
-
-示例：
-你说真的假的？
-<语音 emotion="surprised">Wait... are you serious?</语音>
-<字幕>等等……你是认真的？</字幕>
-
-<语音 emotion="sad">I don't wanna move anymore... (sighs)</语音>
-<字幕>啊不想动了……（叹气）</字幕>
-
-要求：
-- <语音> 里的${langLabel}要自然口语化，符合你的性格，不要机翻味
-- <语音> 里想要笑、叹气等真实语气用官方英文标签 (laughs)/(sighs)/(chuckle)/(gasps) 等，**不要写中文（轻笑）这类舞台指示**（中文括号会被直接删掉、不朗读）
-- 每条消息最多一个 <语音> + <字幕> 组合
-- 不是每条消息都要发语音！像真人一样，有时候打字，有时候发语音，自然切换
-- 比较适合发语音的场景：撒娇、吐槽、语气很重的话、懒得打字的时候
-- 比较适合打字的场景：发链接、正经讨论、很短的回复如"嗯"、"好"
-
-${voiceActingGuide()}`);
-            } else {
-                voiceText += chatPromptBlock('chat.voice', `\n\n### 🎤 语音消息功能
-
-用户开启了语音消息功能。
-整轮回复只构思一次：语音是这轮消息中的一种气泡，不是额外再独立回复一遍。先决定每句话用文字还是语音，同一个信息只发一次；语音已有内置转文字，无需在标签外抄写或改写语音内容。
-
-**你可以发送语音消息！** 就像真人用微信一样，你可以选择打字或者发语音。
-用 \`<语音>要说的话</语音>\` 标签来发送语音。标签里的内容会被转成真正的语音条显示给用户。
-可选地用 emotion 属性设定整条语音的情绪：\`<语音 emotion="happy">…</语音>\`，emotion 只能取 happy/sad/angry/fearful/disgusted/surprised/calm/fluent（情绪不强就别加）。
-
-示例：
-<语音 emotion="happy">哎你今天干嘛去了啊？</语音>
-
-我看到一个好搞笑的视频
-<语音>你快去看！就那个什么……(chuckle)啊我忘了叫什么了，反正超搞笑的</语音>
-
-要求：
-- <语音> 里只写会被朗读的文字，不要写中文舞台指示/括号动作；想要笑、叹气等真实语气，用官方英文标签 (laughs)/(sighs)/(chuckle)/(gasps) 等（中文括号会被直接删掉、不朗读）
-- 每条消息最多一个 <语音> 标签
-- 不是每条消息都要发语音！像真人一样，有时候打字，有时候发语音，自然切换
-- 比较适合发语音的场景：撒娇、吐槽、语气很重的话、懒得打字的时候、想让对方听到你语气的时候
-- 比较适合打字的场景：发链接、正经讨论、很短的回复如"嗯"、"好"
-- 标签外的文字会正常显示为文本消息
-- **【重要】语音和文字是两种不同的表达方式，不要复读！** 如果你同时发了文字和语音，语音的内容不能是文字的重复或复述。要么单独发语音（不带文字），要么文字和语音表达不同的内容（比如文字聊正事，语音补一句吐槽/撒娇；或者文字发完一段话后，语音单独补充一个新的想法）。你不会打完字又发一条语音把同样的话再说一遍的——那很奇怪。
-
-${voiceActingGuide()}`);
-            }
-        } else {
-            // Voice is disabled — explicitly prohibit voice tags to prevent inertia from call/date history
-            voiceText += chatPromptBlock('chat.voice_off', `\n\n[系统提示: 语音消息功能当前未开启。严禁使用 <语音>...</语音> 和 <字幕>...</字幕> 标签。所有回复必须是纯文字消息。]`);
-        }
-
+            modeReturnText = chatPromptBlock('chat.mode_return', `\n\n[系统提示｜模式切换（最高优先级）: 你刚刚结束了${modeLabel[returningFromMode]}，现在已经回到 ChatApp 的文字聊天界面。之前模式中的台词、旁白、动作、场景或转录格式只代表已经发生的历史，绝不是当前回复的格式范例。从这一条开始，只按 ChatApp 当前启用的输出规则回复：使用自然的 IM 气泡，句长遵循你自己的说话习惯，不沿用通话口吻、连续口语转录、动作描写、小说旁白、场景标题或说话人标签。你可以自然承接刚才发生的事，但必须以正在聊天界面发消息的方式表达。]`);
         }
 
         // Shared with in-person interaction; keep this after chat-specific mode instructions.
@@ -1168,12 +906,9 @@ ${voiceActingGuide()}`);
             blockTexts: {
                 'block:app_state': appStateText,
                 'block:collaboration': collaborationText,
-                'block:voice': voiceText,
                 'block:volatile_header': volatileHeader,
-                'block:bubble_rules': chatPromptBlock('chat.bubble_rules', CHAT_BUBBLE_FORMAT_RULES),
                 'block:mode_return': modeReturnText,
                 'block:bilingual': promptOptions?.outputStyleBlocks?.bilingual || '',
-                'block:html': promptOptions?.outputStyleBlocks?.html || '',
                 'block:thinking': promptOptions?.outputStyleBlocks?.thinking || '',
                 'block:recency_tail': recencyTail,
             },
@@ -1226,7 +961,6 @@ ${voiceActingGuide()}`);
         processedExcludeIds?: Set<number>,
         options?: {
             useVisionDescriptions?: boolean;
-            stickerVision?: boolean;
             contextHighWaterMark?: number;
             /** 默认使用聊天时间感知；见面入口传线下开关，控制时间戳与互动间隔。 */
             timeAwarenessEnabled?: boolean;
@@ -1505,13 +1239,7 @@ ${voiceActingGuide()}`);
                 else if (m.type === 'emoji') {
                      const stickerName = m.metadata?.stickerName || stickerNameFromUrl(emojis, m.content);
                      content = `${timeStr} [${m.role === 'user' ? '用户' : '你'} 发送了表情包: ${stickerName}]`;
-                     if (options?.stickerVision && m.role === 'user') {
-                         if (options.useVisionDescriptions) {
-                             if (m.metadata?.visionDescription) content += ` ${m.metadata.visionDescription}`;
-                         } else if (isBlobRef(m.content) || /^(?:data:image\/|https?:\/\/)/i.test(m.content)) {
-                             return { role: m.role, content: [{ type: 'text', text: content.trim() }, { type: 'image_url', image_url: { url: m.content } }] };
-                         }
-                     }
+
                 }
                 else if ((m.type as string) === 'chat_forward') {
                     try {

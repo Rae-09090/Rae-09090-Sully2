@@ -51,13 +51,12 @@ export async function primePromptBlockSamples(
         );
     } catch { /* 同上 */ }
 
-    // 3) 输出格式三条（双语 / HTML / 思考链）走另一条构建器，用示例语种和角色名渲染一次。
+    // 3) 输出格式两条（双语 / 思考链）走另一条构建器，用示例语种和角色名渲染一次。
     try {
         buildChatOutputStylePrompt({
             charName: char.name,
             userName: userProfile?.name,
             translationConfig: { enabled: true, sourceLang: '日本語', targetLang: '中文' },
-            htmlMode: { enabled: true },
             thinkingChain: { enabled: true },
             sarEnvelopeActive: false,
         });

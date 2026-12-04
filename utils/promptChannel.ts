@@ -9,7 +9,7 @@
  *                     例如 `{{角色身份}}`、`{{记忆库}}`；改模板就能改包装，删掉占位符
  *                     就等于不要这段数据。
  *   - `cond:*`        聊天行为规范里按开关出现的条件段（搜索 / 日记 / 小红书…）。
- *   - `block:*`       其余内置片段（App 状态、协同、语音）。
+ *   - `block:*`       其余内置片段（App 状态、协同、模式切回、输出格式、收尾钢印）。
  *   - `custom:*`      用户自己的片段，可放在任意位置，也可以插进对话历史。
  *   - `history`       历史分隔条：它上面的内容进稳定 system，下面的进历史之后的
  *                     易变 system；也可以把任意条目拖到它下面。
@@ -106,7 +106,6 @@ export const CORE_CONTEXT_SECTIONS: ReadonlyArray<CoreContextSectionDef> = [
     { id: 'worldview', label: '世界观与设定', source: '角色 → 世界观' },
     { id: 'worldbook_lore', label: '世界书 · 扩展设定 / 示例前后', source: '已挂载世界书' },
     { id: 'user_profile', label: '互动对象（用户画像 + 定位 + 节日）', source: '用户资料 + 位置/节日设置' },
-    { id: 'home', label: '家园与宠物', source: '角色 → 3D 家园 / 宠物' },
     { id: 'known_user', label: '我所认识的同一个用户', source: '角色 → 用户人设（群聊共享场景用）' },
     { id: 'private_impression', label: '私密档案（我眼中的 TA）', source: '角色 → 印象档案' },
     { id: 'room_plates', label: '宫殿门牌（常驻底色认知）', source: '记忆宫殿 → 门牌注入' },
@@ -114,7 +113,6 @@ export const CORE_CONTEXT_SECTIONS: ReadonlyArray<CoreContextSectionDef> = [
     { id: 'palace_recall', label: '记忆宫殿召回', source: '向量检索结果', note: '默认排在历史之后' },
     { id: 'emotion', label: '情绪底色', source: '情绪引擎当前 buff', note: '默认排在历史之后' },
     { id: 'worldbook_notes', label: '世界书 · 作者注释 / 深度条目', source: '已挂载世界书' },
-    { id: 'anti_filler', label: '表达底线（防套话）', source: '内置固定文案', note: '群聊不注入、见面可关' },
     { id: 'schedule', label: '今日日程', source: '角色的日程表', note: '默认排在历史之后' },
 ];
 
@@ -130,7 +128,6 @@ export const SYSTEM_SECTION_TOKENS: Record<string, string> = {
     worldview: '世界观',
     worldbook_lore: '世界书_扩展',
     user_profile: '互动对象',
-    home: '家园与宠物',
     known_user: '共同用户',
     private_impression: '私密档案',
     room_plates: '宫殿门牌',
@@ -138,7 +135,6 @@ export const SYSTEM_SECTION_TOKENS: Record<string, string> = {
     palace_recall: '记忆宫殿召回',
     emotion: '情绪底色',
     worldbook_notes: '世界书_注释',
-    anti_filler: '表达底线',
     schedule: '今日日程',
 };
 
@@ -176,7 +172,6 @@ export const SECTION_FIELD_TOKENS: Record<string, Record<string, string>> = {
     worldbook_before: { content: '世界书内容' },
     worldbook_lore: { content: '世界书内容' },
     worldbook_notes: { content: '世界书内容' },
-    home: { content: '家园内容' },
     known_user: { content: '共同用户内容' },
     private_impression: { content: '私密档案内容' },
     room_plates: { content: '门牌内容' },
@@ -193,25 +188,28 @@ export const sectionFieldToken = (sectionId: string, field: string): string => {
  */
 const DEFAULT_SECTION_TEMPLATES: Record<string, string> = {
     header: '[System: Roleplay Configuration]',
-    identity: `你的身份
-- 名字：{{角色名}}
-- 用户备注/爱称：{{用户爱称}}
-- 备注说明：这个备注是用户对你的称呼或印象，可能包含比喻。如果备注内容（如“快乐小狗”）与你的核心设定冲突，请以核心设定为准，不要真的扮演成动物，除非核心设定里写了你是动物。
-- 核心性格/指令：
-{{核心性格}}`,
-    self_insights: `内在认知
-以下是你在独处反思中逐渐想明白的事，它们已经成为你的一部分：
-{{内在认知列表}}`,
+    identity: `<char_info>
+- 以下是你的具体信息:
+核心身份:
+  name: {{角色名}}
+  用户备注/爱称: {{用户爱称}}(这是用户对你的称呼或印象,可能包含比喻。若备注内容与你的性格冲突,请以性格为准)
+{{核心性格}}
+`,
+    self_insights: `内在认知:
+  - 说明: 这是你在独处反思中逐渐想明白的事，它们已经成为你的一部分：
+{{内在认知列表}}
+</char_info>`,
     worldview: `世界观与设定
 {{世界观内容}}`,
-    user_profile: `互动对象
-- 名字：{{用户名字}}
-- 设定/备注：{{用户设定}}
-{{用户定位与节日}}`,
-    memory_bank: `记忆系统
-{{记忆库内容}}`,
-    anti_filler: `表达底线
-当你觉得"没什么可说"的时候，不要用空泛的感慨、万能句式或华丽排比去填充——那是没话找话，对方一眼就能看出来。素材永远比你以为的多：对方的用词、ta 怎么说的、ta 没说的部分、此刻的情境、你们的过去、你心里闪过的念头——挑一两条往深处走就够了。宁可一个具体的小细节，不要一句谁都能说的话。`,
+    user_profile: `<用户信息>
+name：{{用户名字}}
+{{用户设定}}
+</用户信息>
+`,
+    memory_bank: `<记忆系统>
+{{记忆库内容}}
+</记忆系统>
+`,
 };
 
 export const sectionDefaultTemplate = (id: string): string => DEFAULT_SECTION_TEMPLATES[id] || sectionToken(id);
@@ -219,22 +217,15 @@ export const sectionDefaultTemplate = (id: string): string => DEFAULT_SECTION_TE
 /** 运行时没有数据时，静态段仍然显示这几段固定文案。 */
 export const STATIC_SECTION_TEXTS: Record<string, string> = {
     header: '[System: Roleplay Configuration]',
-    anti_filler: `表达底线
-当你觉得"没什么可说"的时候，不要用空泛的感慨、万能句式或华丽排比去填充——那是没话找话，对方一眼就能看出来。素材永远比你以为的多：对方的用词、ta 怎么说的、ta 没说的部分、此刻的情境、你们的过去、你心里闪过的念头——挑一两条往深处走就够了。宁可一个具体的小细节，不要一句谁都能说的话。`,
 };
 
 /** 设置页直接显示的内置片段默认文案（运行时若用户没改，仍用动态版本）。 */
 export const STATIC_BLOCK_TEXTS: Record<string, string> = {
     'block:collaboration': `协同功能
 你在普通聊天。需要处理文件时，可引导用户从 ChatApp 加号页进入“协同工作”；不要在这里假装制作。`,
-    'block:voice': `语音消息功能
-角色可以发语音；语音内容用 <语音>…</语音> 包裹，字幕用 <字幕>…</字幕> 包裹。`,
     'block:volatile_header': `[System: 实时状态 (Live Context)]
 （以下是此刻的实时状态——你正在做的事、你的情绪底色、周边动态。你的人设与聊天规则见最上方的系统设定，此处不再重复。）`,
     'block:mode_return': `[系统提示｜模式切换（最高优先级）: 你刚刚结束了特殊模式，现在已经回到 ChatApp 的文字聊天界面。之前模式中的台词、旁白、动作、场景或转录格式只代表已经发生的历史，绝不是当前回复的格式范例。从这一条开始，只按 ChatApp 当前启用的输出规则回复。]`,
-    'block:bubble_rules': `   - 每行渲染为一个气泡；空格和标点不会拆泡。
-   - 【严禁】在输出中包含时间戳、名字前缀或"[角色名]:"。
-   - 发送表情包: 必须且只能使用命令: [[SEND_EMOJI: 表情名称]]。`,
     'block:recency_tail': `关于对方的表达
 用你自己的方式说话。不要用客服式总结、万能安慰或排比句收尾；接住对方刚说的具体细节。
 回到你自己
@@ -250,21 +241,16 @@ export interface PromptBlockDef {
 
 export const PROMPT_BLOCK_DEFS: ReadonlyArray<PromptBlockDef> = [
     { id: 'chat.app_rules', label: '聊天行为规范（整块）', group: '核心', hint: '旧版整块覆盖入口；未整块覆盖时由下面的条件段拼成。' },
-    { id: 'chat.bubble_rules', label: '气泡与表情包格式', group: '核心', hint: '一行一个气泡、禁止时间戳与名字前缀、表情包命令写法。' },
     { id: 'chat.collaboration', label: '协同功能说明', group: '核心', hint: '角色开启「协同工作」时追加的一段说明。' },
     { id: 'chat.mode_return', label: '模式切回聊天', group: '核心', hint: '刚结束通话/见面/剧情时，把输出格式重新锚回私聊的那段最高优先级提示。' },
     { id: 'chat.bilingual', label: '双语输出指令', group: '输出格式', hint: '开启翻译后要求每句话用 <翻译><原文><译文> 包裹的指令。' },
-    { id: 'chat.html', label: 'HTML 卡片指令', group: '输出格式', hint: '开启 HTML 卡片模式时的写法说明。' },
     { id: 'chat.thinking', label: '思维链指令', group: '输出格式', hint: '开启心象/思考摘要时的输出要求。' },
-    { id: 'chat.voice', label: '语音消息说明', group: '语音', hint: '角色可发语音时的标签格式与语气要求。' },
-    { id: 'chat.voice_off', label: '语音关闭提示', group: '语音', hint: '语音功能关闭时，明确禁止使用语音标签的那一行。' },
 ];
 
 export const PIPELINE_BLOCK_DEFS = [
     { id: 'block:app_state', label: 'App 状态与时间', hint: '当前 App、界面、聊天对象的手机状态。' },
     { id: 'block:app_rules', label: '聊天行为规范', hint: '由多个条件段组成，见下方 cond:*。' },
     { id: 'block:collaboration', label: '协同功能', hint: '角色开启协同工作时出现。' },
-    { id: 'block:voice', label: '语音能力', hint: '角色开启语音时出现。' },
 ] as const;
 
 export const PROMPT_ANCHORS: ReadonlyArray<{ id: PromptAnchor; label: string; hint: string }> = [
@@ -274,8 +260,7 @@ export const PROMPT_ANCHORS: ReadonlyArray<{ id: PromptAnchor; label: string; hi
 ];
 
 export const APP_RULE_CONDITION_IDS = [
-    'top', 'emoji', 'bottomline', 'persona_lock', 'actions',
-    'search', 'diary_notion', 'diary_feishu', 'notes', 'xhs',
+    'top', 'actions', 'search', 'diary_feishu', 'xhs',
 ] as const;
 
 export interface PromptItemDef {
@@ -301,14 +286,9 @@ const sectionDefs: PromptItemDef[] = CORE_CONTEXT_SECTIONS.map(section => ({
 
 const conditionLabels: Record<string, string> = {
     top: '手机聊天模式与格式',
-    emoji: '理解表情包',
-    bottomline: '核心防踩雷底线',
-    persona_lock: '人设转译锁',
     actions: '可用动作与工具',
     search: '主动搜索',
-    diary_notion: 'Notion 日记',
     diary_feishu: '飞书日记',
-    notes: '用户笔记',
     xhs: '小红书',
 };
 
@@ -323,12 +303,9 @@ const conditionDefs: PromptItemDef[] = APP_RULE_CONDITION_IDS.map(id => ({
 const blockDefs: PromptItemDef[] = [
     { id: 'block:app_state', kind: 'block', label: 'App 状态与时间', group: '内置片段', hint: '当前 App、界面、聊天对象的手机状态。' },
     { id: 'block:collaboration', kind: 'block', label: '协同功能', group: '内置片段', hint: '角色开启协同工作时出现。' },
-    { id: 'block:voice', kind: 'block', label: '语音能力', group: '内置片段', hint: '角色开启语音时出现。' },
     { id: 'block:volatile_header', kind: 'block', label: '实时状态开场白', group: '内置片段', hint: '历史之后那条 system 的开头说明。' },
-    { id: 'block:bubble_rules', kind: 'block', label: '气泡与表情包格式', group: '内置片段', hint: '一行一个气泡、禁止时间戳与名字前缀、表情包命令写法。' },
     { id: 'block:mode_return', kind: 'block', label: '模式切回聊天', group: '内置片段', hint: '刚结束通话/见面/剧情时，把输出格式重新锚回私聊。' },
     { id: 'block:bilingual', kind: 'block', label: '双语输出指令', group: '内置片段', hint: '开启翻译后要求每句话用 <翻译> 标签包裹。' },
-    { id: 'block:html', kind: 'block', label: 'HTML 卡片指令', group: '内置片段', hint: '开启 HTML 卡片模式时的写法说明。' },
     { id: 'block:thinking', kind: 'block', label: '思维链指令', group: '内置片段', hint: '开启心象/思考摘要时的输出要求。' },
     { id: 'block:recency_tail', kind: 'block', label: '收尾钢印', group: '内置片段', hint: '离模型开口最近的一段：关于对方的表达 + 回到你自己。' },
 ];
@@ -347,22 +324,17 @@ export const DEFAULT_PROMPT_ORDER: string[] = [
     'ctx:worldview',
     'ctx:worldbook_lore',
     'ctx:user_profile',
-    'ctx:home',
     'ctx:known_user',
     'ctx:private_impression',
     'ctx:room_plates',
     'ctx:memory_bank',
     'ctx:worldbook_notes',
-    'ctx:anti_filler',
     'block:app_state',
     'cond:top',
-    'block:bubble_rules',
     ...APP_RULE_CONDITION_IDS.filter(id => id !== 'top').map(id => `cond:${id}`),
     'block:bilingual',
-    'block:html',
     'block:thinking',
     'block:collaboration',
-    'block:voice',
     HISTORY_ITEM_ID,
     'block:volatile_header',
     'block:mode_return',
@@ -1027,12 +999,8 @@ export function resetPromptBlock(id: string): void {
 /** 代码侧读片段：用户覆盖且非空就用覆盖，否则用默认。同时记下默认文本供设置页展示。 */
 const V2_BLOCK_FOR_PROMPT_BLOCK: Record<string, string> = {
     'chat.collaboration': 'block:collaboration',
-    'chat.voice': 'block:voice',
-    'chat.voice_off': 'block:voice',
     'chat.mode_return': 'block:mode_return',
-    'chat.bubble_rules': 'block:bubble_rules',
     'chat.bilingual': 'block:bilingual',
-    'chat.html': 'block:html',
     'chat.thinking': 'block:thinking',
 };
 
@@ -1041,7 +1009,7 @@ export function chatPromptBlock(id: string, defaultText: string): string {
     const preset = getActivePromptPreset();
     const override = preset.blocks[id];
     if (override && override.enabled && override.content.trim()) return override.content;
-    // v2 把「协同 / 语音」收成了 block:* 条目；旧的 chat.* 调用仍要能读到同一份覆盖。
+    // v2 把「协同 / 模式切回 / 输出格式」收成了 block:* 条目；旧的 chat.* 调用仍要能读到同一份覆盖。
     const v2Id = V2_BLOCK_FOR_PROMPT_BLOCK[id];
     const v2Override = v2Id ? preset.blocks[v2Id] : undefined;
     return v2Override && v2Override.enabled && v2Override.content.trim() ? v2Override.content : defaultText;

@@ -82,8 +82,6 @@ interface ChatInputAreaProps {
     // 瑞幸 MCP
     luckinConfigured?: boolean;
     luckinActivated?: boolean;
-    // HTML 模块模式
-    htmlModeEnabled?: boolean;
     // 思考过程展示（会话级）
     showThinkingChain?: boolean;
     // Input style
@@ -112,7 +110,6 @@ const ChatInputArea: React.FC<ChatInputAreaProps> = ({
     mcdActivated = false,
     luckinConfigured = false,
     luckinActivated = false,
-    htmlModeEnabled = false,
     showThinkingChain = false,
     inputStyle = 'default',
     sendButtonStyle = 'circle',
@@ -619,22 +616,6 @@ const ChatInputArea: React.FC<ChatInputAreaProps> = ({
               {luckinActivated && <span className={`sully-chat-badge-dot absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 ${isDiscordStyle ? 'bg-[#C6A15B] border-slate-900' : 'bg-[#C6A15B] border-white'}`} />}
           </div>
           <span className="text-xs font-bold">{luckinActivated ? '结束瑞一杯' : '瑞一杯'}</span>
-        </button>,
-        <button key="html-mode-toggle"
-          onClick={() => onPanelAction('html-mode-toggle')}
-          onContextMenu={(e) => { e.preventDefault(); onPanelAction('html-mode-settings'); }}
-          className={`flex flex-col items-center gap-2 active:scale-95 transition-transform relative ${acnh ? 'text-[#725d42]' : isDiscordStyle ? 'text-slate-200' : 'text-slate-600'}`}
-        >
-          {acnh ? <div className="relative"><AcnhActionTile kind="html" />{htmlModeEnabled && <span className="sully-chat-badge-dot absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#b77dee] border-2 border-white" />}</div> : (
-          <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm border relative ${
-              htmlModeEnabled
-                ? (isDiscordStyle ? 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/40' : 'bg-fuchsia-100 text-fuchsia-600 border-fuchsia-200')
-                : (isDiscordStyle ? 'bg-slate-800 text-fuchsia-300 border-fuchsia-400/20' : 'bg-fuchsia-50 text-fuchsia-500 border-fuchsia-100')
-          }`}>
-              <Code className="w-6 h-6" weight="bold" />
-              {htmlModeEnabled && <span className={`sully-chat-badge-dot absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 ${isDiscordStyle ? 'bg-fuchsia-400 border-slate-900' : 'bg-fuchsia-500 border-white'}`} />}
-          </div>)}
-          <span className="text-xs font-bold">{htmlModeEnabled ? 'HTML已开' : 'HTML模式'}</span>
         </button>,
         <button key="thinking-settings"
           onClick={() => onPanelAction('thinking-settings')}

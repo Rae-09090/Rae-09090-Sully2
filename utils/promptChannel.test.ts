@@ -42,11 +42,9 @@ const assemble = (overrides: Partial<Parameters<typeof assemblePromptPreset>[0]>
         'block:app_state': 'APP_STATE',
         'block:volatile_header': 'VOLATILE_HEADER',
         'block:collaboration': '',
-        'block:voice': '',
-        'block:bubble_rules': 'BUBBLE_RULES',
         'block:recency_tail': 'RECENCY',
     },
-    conditionTexts: { top: 'APP_RULES_TOP', emoji: 'APP_RULES_EMOJI' },
+    conditionTexts: { top: 'APP_RULES_TOP' },
     vars: { charName: '阿澈', userName: '小满', charDescription: '冷淡', userBio: '学生' },
     ...overrides,
 });
@@ -61,7 +59,6 @@ describe('提示词预设 v3', () => {
         expect(order.indexOf('ctx:identity')).toBeLessThan(order.indexOf('cond:top'));
         expect(order.indexOf('cond:xhs')).toBeLessThan(order.indexOf(HISTORY_ITEM_ID));
         expect(order.indexOf(HISTORY_ITEM_ID)).toBeLessThan(order.indexOf('ctx:time'));
-        expect(order.indexOf('block:bubble_rules')).toBeLessThan(order.indexOf('cond:emoji'));
         expect(order.indexOf('block:recency_tail')).toBe(order.length - 1);
     });
 
@@ -80,7 +77,7 @@ describe('提示词预设 v3', () => {
 
     it('固定文案直接出现在默认模板里，可以整段改写或删掉字段', () => {
         const identity = getPresetItems().find(item => item.id === 'ctx:identity');
-        expect(identity?.content).toContain('你的身份');
+        expect(identity?.content).toContain('核心身份');
         expect(identity?.content).toContain('{{角色名}}');
 
         // 删掉「用户爱称」和「备注说明」：这两项数据不再输出，但标题和名字仍在。
@@ -92,22 +89,16 @@ describe('提示词预设 v3', () => {
         expect(result.stable).not.toContain('用户备注/爱称');
     });
 
-    it('静态条目（配置标记 / 表达底线 / 语音 / 协同 / 实时状态开场白）直接显示正文', () => {
+    it('静态条目（配置标记 / 协同 / 实时状态开场白）直接显示正文', () => {
         const items = getPresetItems();
         const header = items.find(item => item.id === 'ctx:header')?.content || '';
-        const antiFiller = items.find(item => item.id === 'ctx:anti_filler')?.content || '';
-        const voice = items.find(item => item.id === 'block:voice')?.content || '';
         const collaboration = items.find(item => item.id === 'block:collaboration')?.content || '';
         const volatileHeader = items.find(item => item.id === 'block:volatile_header')?.content || '';
         expect(header.length).toBeGreaterThan(0);
-        expect(antiFiller.length).toBeGreaterThan(0);
-        expect(voice.length).toBeGreaterThan(0);
         expect(collaboration.length).toBeGreaterThan(0);
         expect(volatileHeader.length).toBeGreaterThan(0);
-        // 不应再是一整段 {{content}} 或整段令牌。
         expect(header).not.toBe('{{content}}');
-        expect(antiFiller).not.toContain('{{content}}');
-        expect(voice).not.toBe('{{语音能力}}');
+        expect(collaboration).not.toBe('{{协同功能}}');
     });
 
     it('字段宏可重复，系统段令牌在模板里换成真实内容', () => {
@@ -135,11 +126,10 @@ describe('提示词预设 v3', () => {
     });
 
     it('旧片段 block 覆盖会真正参与拼装（不再只是 UI 里的影子设置）', () => {
-        setPromptItemContent('block:bubble_rules', 'ONLY ONE LINE');
+        setPromptItemContent('block:collaboration', 'ONLY ONE LINE');
         const result = assemble();
         expect(result.stable).toContain('ONLY ONE LINE');
-        expect(result.stable).not.toContain('BUBBLE_RULES');
-        setPromptItemEnabled('block:bubble_rules', false);
+        setPromptItemEnabled('block:collaboration', false);
         expect(assemble().stable).not.toContain('ONLY ONE LINE');
     });
 
@@ -193,10 +183,10 @@ describe('提示词预设 v3', () => {
     });
 
     it('chatPromptBlock 仍兼容旧调用：覆盖优先，未覆盖返回默认并记录默认值', () => {
-        expect(chatPromptBlock('chat.voice', 'DEFAULT VOICE')).toBe('DEFAULT VOICE');
-        expect(getLastPromptBlockDefault('chat.voice')).toBe('DEFAULT VOICE');
-        setPromptItemContent('block:voice', 'OVERRIDE VOICE');
-        expect(chatPromptBlock('chat.voice', 'DEFAULT VOICE')).toBe('OVERRIDE VOICE');
+        expect(chatPromptBlock('chat.collaboration', 'DEFAULT COLLAB')).toBe('DEFAULT COLLAB');
+        expect(getLastPromptBlockDefault('chat.collaboration')).toBe('DEFAULT COLLAB');
+        setPromptItemContent('block:collaboration', 'OVERRIDE COLLAB');
+        expect(chatPromptBlock('chat.collaboration', 'DEFAULT COLLAB')).toBe('OVERRIDE COLLAB');
     });
 
     it('角色宏兼容旧写法', () => {

@@ -9,8 +9,6 @@ import { CORE_CONTEXT_SECTIONS, getContextSectionOrder } from './promptChannel';
 
 import { CharacterProfile, UserProfile, DailySchedule, MountedWorldbook } from '../types';
 import { normalizeUserImpression } from './impression';
-import {buildHomePetContext} from './homePetContext';
-import { buildHomeDefinitionContext } from './homeDefinitionContext';
 import { isScheduleFeatureOn } from './scheduleFeature';
 import { buildScheduleInjection as buildScheduleInjectionText } from './scheduleInjection';
 import { TIME_AWARENESS_NOTE, TIME_FRAMING_CONVERSATIONAL } from './timeFramingNote';
@@ -762,9 +760,7 @@ const renderCoreContext = async (
             addFields('user_profile', { name: user.name, bio: user.bio || '无', extras: userExtras.trimEnd() });
         }
 
-        // 家园背景由所有入口共用，未设置时不注入。
-        addSegment('home',
-            buildHomeDefinitionContext(char.homeDefinition, user.name) + buildHomePetContext(char.home3D));
+        // 家园背景已移除，不再注入。
 
         if (groupOptions?.skipUserProfile && char.userPersona) {
             addSegment('known_user', `### 我所认识的同一个用户\n称呼：${user.name}\n${user.bio}\n\n`);

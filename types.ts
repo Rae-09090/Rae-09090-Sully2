@@ -2893,8 +2893,6 @@ export interface MemoryPalaceWaterlineConfig {
 }
 
 export interface CharacterProfile {
-  /** Include sent stickers in private dialogue as pictures or vision descriptions. */
-  stickerVision?: boolean;
   userPersona?: import('./utils/userPersona').CharacterUserPersona;
   /** Local default for this character's dialogue; absent means follow Settings. Never shared in cards. */
   dialogueApi?: DialogueApiConfig;

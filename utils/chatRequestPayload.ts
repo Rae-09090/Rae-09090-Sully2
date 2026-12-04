@@ -120,7 +120,6 @@ export interface BuildChatPayloadInput {
 
     // 模式开关
     translationConfig?: TranslationConfig | { enabled: boolean; sourceLang: string; targetLang: string };
-    htmlMode?: { enabled: boolean; customPrompt?: string };
     thinkingChain?: ThinkingChainSettings;
     /** 可选识图 API：开启后先把图片持久化转写为 [图片：描述]，主模型只接收文字。 */
     visionApiConfig?: VisionApiConfig;
@@ -266,7 +265,7 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
     const {
         userProfile, groups, historyMsgs, contextLimit,
         realtimeConfig, innerState,
-        translationConfig, htmlMode, thinkingChain, mcdMiniSnap, luckinMiniSnap, luckinChat,
+        translationConfig, thinkingChain, mcdMiniSnap, luckinMiniSnap, luckinChat,
     } = input;
     // 角色可见性必须在统一载荷层再次收口。UI 聊天、1.0 本地主动消息、2.0 推送、
     // 彼方/小小窝等调用方各自维护筛选很容易漏掉一条路径；一旦把全量表情传进来，
@@ -284,7 +283,6 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
     const rawRecentMsgsHint = input.recentMsgsHint && !isChatConversationEntry(input.recallEntryPoint)
         ? input.recentMsgsHint.filter(message => visibleIds.has(message.id))
         : selectedHistory;
-    const stickerVision = input.recallEntryPoint === 'chat_app' && char.stickerVision === true;
     const useVisionDescriptions = input.visionApiConfig?.enabled === true;
     let historyMsgsForPrompt = selectedHistory;
     let recentMsgsHint = rawRecentMsgsHint;
@@ -307,7 +305,7 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
         const prepared = await prepare('vision',()=>materializeVisionDescriptions(
             [...uniqueMessages.values()],
             input.visionApiConfig,
-            { ...visionAppMeta, charId: char.id, charName: char.name, purpose: '识图' }, stickerVision,
+            { ...visionAppMeta, charId: char.id, charName: char.name, purpose: '识图' },
         ));
         const preparedById = new Map(prepared.map(message => [message.id, message]));
         historyMsgsForPrompt = selectedHistory.map(message => preparedById.get(message.id) || message);
@@ -328,7 +326,7 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
             userProfile,
             emojis,
             undefined,
-            { useVisionDescriptions, stickerVision, contextHighWaterMark, protectPendingChatTurn: true },
+            { useVisionDescriptions, contextHighWaterMark, protectPendingChatTurn: true },
         );
         const cleanedApiMessages = cleanApiMessages(input.stripImages ? flattenImageContentParts(apiMessages) : apiMessages);
         console.warn('[DevDebug] Prompt Build skipped: sending chat history without system prompt injection.');
@@ -394,7 +392,7 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
         userProfile,
         emojis,
         undefined,
-        { useVisionDescriptions, stickerVision, contextHighWaterMark, protectPendingChatTurn: true },
+        { useVisionDescriptions, contextHighWaterMark, protectPendingChatTurn: true },
     );
 
     // ── 8. 剥离历史里旧的双语标签（stripImages 时先压平 image_url → 纯文本占位） ──
@@ -406,12 +404,13 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
         ? getSARModuleRuntimePlan(char, userProfile)
         : undefined;
     const sarEnvelopeActive = sarModulePlan?.requiresEnvelope === true;
-    // 输出格式三条（双语 / HTML / 思维链）先算好，作为 order 里的 block:bilingual / block:html /
+    const htmlActive = false; // 私聊 HTML 卡片模式已移除；群聊仍保留自己的 HTML 开关。
+    // 输出格式两条（双语 / 思维链）先算好，作为 order 里的 block:bilingual /
     // block:thinking 注入；这样它们的位置也由用户在提示词顺序表里决定。
-    const { blocks: outputStyleBlocks, bilingualActive, htmlActive, thinkingActive } = buildChatOutputStylePrompt({
+    const { blocks: outputStyleBlocks, bilingualActive, thinkingActive } = buildChatOutputStylePrompt({
         charName: char.name,
         userName: userProfile?.name,
-        ...(!input.appPrompt ? { translationConfig, htmlMode, thinkingChain, sarEnvelopeActive } : {}),
+        ...(!input.appPrompt ? { translationConfig, thinkingChain, sarEnvelopeActive } : {}),
     });
 
     const parts = await prepare('prompt',()=>ChatPrompts.buildSystemPromptParts(

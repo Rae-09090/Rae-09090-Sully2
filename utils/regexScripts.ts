@@ -19,6 +19,8 @@
 
 export type RegexScope = 'ai' | 'user' | 'thinking' | 'worldbook';
 export type RegexTiming = 'display' | 'send' | 'both' | 'receive' | 'receive_rewrite';
+/** 规则生效的对话通道：线上聊天 / 见面剧情 / 两边都生效。 */
+export type RegexChannel = 'online' | 'story' | 'global';
 /** 引擎实际执行的阶段。`rewrite` 只用于「接收并改写」把已有历史写回数据库。 */
 export type RegexPhase = 'display' | 'send' | 'receive' | 'rewrite' | 'edit';
 
@@ -26,6 +28,10 @@ export interface RegexRule {
     id: string;
     name: string;
     enabled: boolean;
+    /** 分类管理用的自由分组名；空 = 未分组。 */
+    group?: string;
+    /** 生效通道，默认 global（兼容旧规则）。 */
+    channel?: RegexChannel;
     /** 作用范围，可多选。 */
     scope: RegexScope[];
     /** 执行时机。 */
@@ -76,6 +82,15 @@ export const REGEX_SCOPE_LABELS: Record<RegexScope, string> = {
     worldbook: '世界书',
 };
 
+export const REGEX_CHANNELS: ReadonlyArray<{ id: RegexChannel; label: string; hint: string }> = [
+    { id: 'online', label: '线上聊天', hint: '只在私聊 / 群聊里生效' },
+    { id: 'story', label: '见面剧情', hint: '只在见面 App 的剧情模式里生效' },
+    { id: 'global', label: '全局', hint: '线上聊天和见面剧情都生效' },
+];
+
+export const regexChannelLabel = (channel: RegexChannel | undefined): string =>
+    REGEX_CHANNELS.find(item => item.id === (channel || 'global'))?.label || '全局';
+
 const MAX_RULE_ID_SEED = () => `rx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 const scopeOrder: RegexScope[] = ['ai', 'user', 'thinking', 'worldbook'];
@@ -91,6 +106,8 @@ export function createRegexRule(partial: Partial<RegexRule> = {}): RegexRule {
         id: partial.id || MAX_RULE_ID_SEED(),
         name: partial.name ?? '新的正则规则',
         enabled: partial.enabled ?? true,
+        group: typeof partial.group === 'string' ? partial.group.trim() : '',
+        channel: partial.channel === 'online' || partial.channel === 'story' ? partial.channel : 'global',
         scope: normalizeRegexScopeList(partial.scope),
         timing: partial.timing ?? 'both',
         findRegex: partial.findRegex ?? '',
@@ -180,6 +197,8 @@ export function refreshRegexRulesFromStorage(): void {
 export interface RegexApplyContext {
     phase: RegexPhase;
     scope: RegexScope;
+    /** 当前对话通道；省略按线上聊天处理。 */
+    channel?: RegexChannel;
     /** 距最后一条消息的条数，0 = 最新。世界书忽略深度。 */
     depth?: number;
     charName?: string;
@@ -252,6 +271,8 @@ function stripTrimStrings(value: string, trimStrings: string[] | undefined, vars
 
 function ruleMatches(rule: RegexRule, context: RegexApplyContext): boolean {
     if (!rule.enabled) return false;
+    const ruleChannel = rule.channel || 'global';
+    if (ruleChannel !== 'global' && ruleChannel !== (context.channel || 'online')) return false;
     if (!rule.scope.includes(context.scope)) return false;
     if (context.phase === 'edit') {
         if (!rule.runOnEdit) return false;
@@ -353,14 +374,14 @@ export function applyRegexRules(text: string, context: RegexApplyContext): strin
 const displayMemo = new Map<string, string>();
 const DISPLAY_MEMO_LIMIT = 300;
 
-export function applyDisplayRegex(text: string, scope: RegexScope, depth?: number, vars?: { charName?: string; userName?: string }): string {
+export function applyDisplayRegex(text: string, scope: RegexScope, depth?: number, vars?: { charName?: string; userName?: string; channel?: RegexChannel }): string {
     if (typeof text !== 'string' || text.length === 0) return text;
     const rules = getRegexRules();
     if (rules.length === 0) return text;
-    const key = `${cacheVersion}\u0001${scope}\u0001${depth ?? ''}\u0001${vars?.charName ?? ''}\u0001${text}`;
+    const key = `${cacheVersion}\u0001${scope}\u0001${depth ?? ''}\u0001${vars?.channel ?? 'online'}\u0001${vars?.charName ?? ''}\u0001${text}`;
     const hit = displayMemo.get(key);
     if (hit !== undefined) return hit;
-    const next = applyRegexRules(text, { phase: 'display', scope, depth, charName: vars?.charName, userName: vars?.userName });
+    const next = applyRegexRules(text, { phase: 'display', scope, depth, channel: vars?.channel, charName: vars?.charName, userName: vars?.userName });
     if (displayMemo.size >= DISPLAY_MEMO_LIMIT) displayMemo.clear();
     displayMemo.set(key, next);
     return next;
@@ -405,5 +426,5 @@ export function describeRegexRule(rule: RegexRule): string {
         if (min < 0) return `深度 ≤ ${max}`;
         return `深度 ${min}–${max}`;
     })();
-    return `${scopes} · ${REGEX_TIMING_LABELS[rule.timing]} · ${depth}`;
+    return `${regexChannelLabel(rule.channel)} · ${scopes} · ${REGEX_TIMING_LABELS[rule.timing]} · ${depth}`;
 }

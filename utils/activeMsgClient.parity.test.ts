@@ -65,11 +65,11 @@ describe('fire_pack 模板的近史转写', () => {
     expect(template).not.toContain('<翻译>');
   });
 
-  it('T5 开了表情识图的角色带上识图描述', async () => {
+  it('表情识图已移除，不再带上识图描述', async () => {
     contextMessages.value = [msg(1, 'user', 'https://img.example/cat.png', {
       type: 'emoji', metadata: { stickerName: '猫猫', visionDescription: '一只捂脸的橘猫' },
     })];
-    expect((await pack(baseChar({ stickerVision: true }))).template).toContain('一只捂脸的橘猫');
+    expect((await pack(baseChar())).template).not.toContain('一只捂脸的橘猫');
     expect((await pack(baseChar())).template).not.toContain('一只捂脸的橘猫');
   });
 
