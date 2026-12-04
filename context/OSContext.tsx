@@ -36,7 +36,7 @@ import { generateAvatar } from '../utils/defaultAvatar';
 import { buildRescueImportAnalytics, isAmsgRescueExport, rescueExportToBackup } from '../utils/amsgRescueImport';
 import type { VRSARActivity } from '../types';
 import { VR_BOOKMARKS_UPDATED, type VRBookmarkSyncItem } from '../utils/vrWorld/libraryAnnotations';
-import { APIConfig, AppID, OSTheme, VirtualTime, CharacterProfile, CharacterGroup, ChatTheme, Toast, FullBackupData, UserProfile, ApiPreset, GroupProfile, SystemLog, Worldbook, NovelBook, SongSheet, Message, RealtimeConfig, AppearancePreset, CloudBackupConfig, CloudBackupFile, MemoryPalaceFeatureFlags, SuspendedDate } from '../types';
+import { APIConfig, AppID, OSTheme, VirtualTime, CharacterProfile, CharacterGroup, ChatTheme, Toast, FullBackupData, UserProfile, ApiPreset, GroupProfile, SystemLog, Worldbook, SongSheet, Message, RealtimeConfig, AppearancePreset, CloudBackupConfig, CloudBackupFile, MemoryPalaceFeatureFlags, SuspendedDate } from '../types';
 import { DB, openDB } from '../utils/db';
 import { memoryGraphStores, openBackupReadSnapshot } from '../utils/backupReadSnapshot';
 import { reportDatabaseFailure } from '../utils/databaseHealth';
@@ -424,12 +424,6 @@ interface OSContextType {
   deleteWorldbook: (id: string) => Promise<void>;
   updateWorldbooks: (ids: string[], updates: Partial<Worldbook>) => Promise<void>;
   deleteWorldbooks: (ids: string[]) => Promise<void>;
-
-  // Novels (NEW)
-  novels: NovelBook[];
-  addNovel: (novel: NovelBook) => void;
-  updateNovel: (id: string, updates: Partial<NovelBook>) => Promise<void>;
-  deleteNovel: (id: string) => void;
 
   // Songs (Songwriting)
   songs: SongSheet[];
@@ -992,7 +986,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   const [groups, setGroups] = useState<GroupProfile[]>([]);
   const [characterGroups, setCharacterGroups] = useState<CharacterGroup[]>([]);
   const [worldbooks, setWorldbooks] = useState<Worldbook[]>([]); 
-  const [novels, setNovels] = useState<NovelBook[]>([]); // New
   const [songs, setSongs] = useState<SongSheet[]>([]);
 
   const [userProfile, setUserProfile] = useState<UserProfile>(defaultUserProfile);
@@ -1815,6 +1808,13 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
              try {
                  const parsed = JSON.parse(savedThemeStr);
                  loadedTheme = { ...loadedTheme, ...parsed };
+                 // 居家（homely）主题已随 3D 家园下线，旧档统一回落到默认桌面，
+                 // 否则外观页没有对应卡片、Launcher 也没有分支，会表现为“内置主题适配不了”。
+                 if ((loadedTheme.skin as string) === 'homely') {
+                     loadedTheme.skin = 'default';
+                     loadedTheme.desktopVariant = 'paper';
+                     loadedTheme.homelyPalette = undefined;
+                 }
                  // 仅迁移旧系统默认值；用户自定义过的壁纸、文字色和主题色全部保留。
                  const preserveNostalgia = shouldPreserveLegacyDefaultWallpaper(loadedTheme.wallpaper, loadedTheme.desktopVariant);
                  if ((!preserveNostalgia && isLegacyDefaultWallpaper(loadedTheme.wallpaper)) || (isPaperWallpaper(loadedTheme.wallpaper) && loadedTheme.wallpaper !== DEFAULT_WALLPAPER)) {
@@ -2115,7 +2115,7 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
         };
 
         let charactersReadSucceeded = false;
-        const [dbChars, dbThemes, dbUser, dbGroups, dbWorldbooks, dbNovels, dbSongs, dbCharGroups] = await Promise.all([
+        const [dbChars, dbThemes, dbUser, dbGroups, dbWorldbooks, dbSongs, dbCharGroups] = await Promise.all([
             settle(DB.getAllCharacters().then(chars => {
                 initializeFeedbackInvitation(chars.length, hadPriorFeedbackEvidence);
                 initializeFirstUseGuide(chars.length);
@@ -2126,7 +2126,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
             settle(DB.getUserProfile(), 'userProfile', null as UserProfile | null),
             settle(DB.getGroups(), 'groups', [] as GroupProfile[]),
             settle(DB.getAllWorldbooks(), 'worldbooks', [] as Worldbook[]),
-            settle(DB.getAllNovels(), 'novels', [] as NovelBook[]),
             settle(DB.getAllSongs(), 'songs', [] as SongSheet[]),
             settle(DB.getCharacterGroups(), 'characterGroups', [] as CharacterGroup[])
         ]);
@@ -2263,7 +2262,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
         setGroups(dbGroups);
         setCharacterGroups(dbCharGroups);
         setWorldbooks(dbWorldbooks);
-        setNovels(dbNovels);
         setSongs(dbSongs);
         setCustomThemes(dbThemes);
         if (dbUser) setUserProfile(dbUser);
@@ -3818,26 +3816,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       addToast('世界书已删除 (同步移除角色挂载)', 'success');
   };
 
-  // Novel Methods (New)
-  const addNovel = async (novel: NovelBook) => {
-      setNovels(prev => [novel, ...prev]);
-      await DB.saveNovel(novel);
-  };
-
-  const updateNovel = async (id: string, updates: Partial<NovelBook>) => {
-      setNovels(prev => {
-          const next = prev.map(n => n.id === id ? { ...n, ...updates, lastActiveAt: Date.now() } : n);
-          const target = next.find(n => n.id === id);
-          if (target) DB.saveNovel(target);
-          return next;
-      });
-  };
-
-  const deleteNovel = async (id: string) => {
-      setNovels(prev => prev.filter(n => n.id !== id));
-      await DB.deleteNovel(id);
-  };
-
   // Song Methods
   const addSong = async (song: SongSheet) => {
       setSongs(prev => [song, ...prev]);
@@ -4377,7 +4355,7 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
               // 角色身上的 groupId 指向这张表，漏导会让导入端全员回落「未分组」
               'characters', 'character_groups', 'messages', 'themes', 'emojis', 'emoji_categories', 'assets', 'gallery',
               'user_profile', 'diaries', 'tasks', 'anniversaries', 'room_todos',
-              'room_notes', 'groups', 'journal_stickers', 'social_posts', 'courses', 'games', 'worldbooks', 'story_theaters', 'story_theater_presets', 'story_theater_masks', 'novels', 'songs',
+              'room_notes', 'groups', 'journal_stickers', 'social_posts', 'courses', 'games', 'worldbooks', 'story_theaters', 'story_theater_presets', 'story_theater_masks', 'songs',
               'bank_transactions', 'bank_data',
               'xhs_activities', 'xhs_owned_posts', 'xhs_stock',
               'quizzes', 'guidebook', 'scheduled_messages', 'life_sim',
@@ -4753,7 +4731,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
               story_theaters: 'storyTheaters',
               story_theater_presets: 'storyTheaterPresets',
               story_theater_masks: 'storyTheaterMasks',
-              novels: 'novels',
               songs: 'songs',
               bank_transactions: 'bankTransactions',
               xhs_activities: 'xhsActivities',
@@ -5569,7 +5546,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           const books = await DB.getAllWorldbooks();
           const refreshedMounts = await DB.repairMountedWorldbookSwitches(restoredChars, books);
           const chars = restoredChars.map(char => refreshedMounts.get(char.id) ?? char);
-          const novelList = await DB.getAllNovels();
           const songList = await DB.getAllSongs();
           
           if (hadAssetStoreBackup || hadCustomIconsBackup || hadAppearancePresetsBackup) {
@@ -5623,7 +5599,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           if (themes.length > 0) setCustomThemes(themes);
           if (user) setUserProfile(user);
           if (books.length > 0) setWorldbooks(books);
-          if (novelList.length > 0) setNovels(novelList);
           if (songList.length > 0) setSongs(songList);
 
           // ─── 主动消息 2.0：导入后跟云端对一次账 ───
@@ -5839,10 +5814,6 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     deleteWorldbook,
     updateWorldbooks,
     deleteWorldbooks,
-    novels,
-    addNovel,
-    updateNovel,
-    deleteNovel,
     songs,
     addSong,
     updateSong,

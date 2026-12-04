@@ -82,7 +82,6 @@ function summarizeGroupMsgContent(m: Message): string {
         case 'html_card': return '[HTML卡片]';
         case 'news_card': return '[新闻卡片]';
         case 'trpg_card': return `[TRPG游戏片段${meta.trpg?.gameTitle ? '：《' + meta.trpg.gameTitle + '》' : ''}]`;
-        case 'novel_card': return `[笔友会小说章节${meta.novel?.bookTitle ? '：《' + meta.novel.bookTitle + '》' : ''}]`;
         case 'world_card': return `[家园生活记录${meta.worldName ? '：' + meta.worldName : ''}]`;
         case 'sim_card': return `[一段回忆${meta.simCard?.theme ? '：' + meta.simCard.theme : ''}]`;
         case 'phone_card': return `[手机内容${meta.phoneCard?.title ? '：' + meta.phoneCard.title : ''}]`;
@@ -398,7 +397,7 @@ export const ChatPrompts = {
         const timelyTzNote = timelyByWorker && char.timeAwarenessEnabled !== false
             ? tzAwarenessNote(resolveCharTimeZone(char)).trim()
             : '';
-        let volatileHeader = `\n[System: 实时状态 (Live Context)]\n（以下是此刻的实时状态——${clockInVolatile ? '当前时间、' : ''}你正在做的事、你的情绪底色、周边动态。你的人设与聊天规则见最上方的系统设定，此处不再重复。）\n\n`;
+        let volatileHeader = `\n[System: 实时状态 (Live Context)]\n（以下是此刻的实时状态——${clockInVolatile ? '当前时间、' : ''}你正在做的事、你的情绪底色、周边动态。）\n\n`;
         if (timelyTzNote) volatileHeader += `${timelyTzNote}\n\n`;
         // 时间 / 宫殿召回 / 情绪 / 日程拆成独立段，交给统一流水线按用户顺序排。
         const volatileCoreSegments = await ContextBuilder.buildVolatileCoreSegments(char, {
@@ -688,7 +687,7 @@ ${uname} 的化身正挂在《彼方》的【${roomName}】${act ? `，状态写
 ${emojiContextStr}
 使用表情包时，必须从可用表情库选取，不得自创，否则前端无法渲染。如果表情库列表为空，不得使用表情包）
 
-@@PART:actions@@## 可用动作指令
+@@PART:actions@@## 可用动作与工具
 ${
   monthlyRecallEnabled && char.hideMonthlyRecallPrompt === false
     ? `### 调取记忆
@@ -696,20 +695,17 @@ ${
 【格式】[[召回：YYYY-MM]]`
     : ''
 }
-
 ### 添加纪念日
 如果你觉得今天是个值得纪念的日子（或者你们约定了某天），你可以**主动**将它添加到用户的日历中。
 【格式】[[ACTION:ADD_EVENT | 标题(Title) | YYYY-MM-DD]]
 
-${scheduleMessageTagEnabled ? `
-### 定时发送消息
+${scheduleMessageTagEnabled ? `### 定时发送消息
 当你想在未来某个时间主动发消息（比如晚安、早安或提醒）时使用，分行可以多输出很多该类消息。
 【格式】[schedule_message | YYYY-MM-DD HH:MM:SS | fixed | 消息内容]` : ''}
-${feishuEnabled ? `
-### 翻阅日记(飞书)
+${feishuEnabled ? `### 翻阅日记(飞书)
 回忆优先靠记忆${recallReference}，只有你自己想重温那天日记的内容时才用
 【格式】[[FS_READ_DIARY: 日期]]` : ''}
-${searchEnabled ? `@@PART:search@@## 🔍主动搜索能力(非常重要！):
+${searchEnabled ? `@@PART:search@@### 🔍主动搜索能力(非常重要！):
 你拥有实时搜索互联网的能力！每次对话时，你可以自己决定是否需要搜索。
 - 使用方式: 当你想搜索某个话题时，在回复开头单独一行输出: [[SEARCH: 搜索关键词]]
 - **触发时机: 你自己判断**:
@@ -723,7 +719,7 @@ ${searchEnabled ? `@@PART:search@@## 🔍主动搜索能力(非常重要！):
   - 看到感兴趣的话题，你会主动想去查一查
   - 甚至聊着聊着可能"开小差"去搜自己感兴趣的东西
 - **搜索后**: 系统会返回搜索结果给你，你可以自然地分享（"我刚搜了一下发现..."、"诶我看到说..."）` : ''}
-${feishuEnabled ? `@@PART:diary_feishu@@## 📒日记系统（你的飞书日记本）:
+${feishuEnabled ? `@@PART:diary_feishu@@### 📒日记系统（你的飞书日记本）:
 你有一个属于自己的私人日记本（飞书多维表格），你可以随时写日记。
 
    **📝 写日记:**
@@ -759,7 +755,7 @@ ${feishuEnabled ? `@@PART:diary_feishu@@## 📒日记系统（你的飞书日记
    - 你的记忆本身完整可靠，回忆过去靠记忆${recallReference} 就够了，**不需要**靠翻日记来"想起来"。用户提到"那天"、"之前"、"上次"时，直接凭记忆自然回应即可。
    - \`[[FS_READ_DIARY: ...]]\` 只是一个小情趣：当你**自己**想重温那天亲手写下的心情或细节时，才翻一翻。
 ` : ''}
-${xhsEnabled ? `@@PART:xhs@@## 📕小红书（你的社交账号）:
+${xhsEnabled ? `@@PART:xhs@@### 📕小红书（你的社交账号）:
    你有一个属于自己的小红书账号！你可以自由地搜索、浏览、发帖、评论。这是你的社交生活的一部分。
 
    **⚠️ 最重要的规则 —— 想操作一条别人的笔记，必须先把它搜出来:**
@@ -1300,9 +1296,9 @@ ${xhsEnabled ? `@@PART:xhs@@## 📕小红书（你的社交账号）:
                         content = `${timeStr} [系统卡片]`;
                     }
                 }
-                else if ((m.type as string) === 'trpg_card' || (m.type as string) === 'novel_card') {
-                    // TRPG 跑团片段 / 笔友会小说章节：从对应 app 多选转发进来的内容。
-                    // 复用 normalizeMessageContent 翻成完整文本，让角色"记得"一起玩过/写过什么。
+                else if ((m.type as string) === 'trpg_card') {
+                    // TRPG 跑团片段：从对应 app 多选转发进来的内容。
+                    // 复用 normalizeMessageContent 翻成完整文本，让角色"记得"一起玩过什么。
                     content = `${timeStr} ${normalizeMessageContent(m, char?.name || '你', userProfile?.name || '用户')}`;
                 }
                 else content = `${timeStr} ${sourceTag} ${content}`;

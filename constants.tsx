@@ -21,7 +21,6 @@ import {
   Question,
   GameController,
   Globe,
-  PenNib,
   Compass,
   Camera,
   Sparkle,
@@ -36,7 +35,6 @@ import {
   Newspaper,
   Planet,
   Wrench,
-  HouseLine,
 } from '@phosphor-icons/react';
 
 // SVG 图标库 - Phosphor Icons
@@ -60,7 +58,6 @@ export const Icons: Record<string, React.FC<{ className?: string }>> = {
   FAQ: ({ className }) => <Question className={className} weight="regular" />,
   Game: ({ className }) => <GameController className={className} weight="regular" />,
   Worldbook: ({ className }) => <Globe className={className} weight="regular" />,
-  Novel: ({ className }) => <PenNib className={className} weight="regular" />,
   XhsFreeRoam: ({ className }) => <Compass className={className} weight="regular" />,
   XhsStock: ({ className }) => <Camera className={className} weight="regular" />,
   SpecialMoments: ({ className }) => <Sparkle className={className} weight="regular" />,
@@ -86,8 +83,6 @@ export const INSTALLED_APPS: AppConfig[] = [
   { id: AppID.Call, name: '电话', icon: 'Call', color: 'emerald' },
   { id: AppID.GroupChat, name: '群聊', icon: 'GroupChat', color: 'violet' },
   { id: AppID.Room, name: '小小窝', icon: 'Room', color: 'rose' },
-  // 家园不再做独立桌面图标，改从「小小窝 · 像素家园」里进入（openApp(AppID.WorldHome) 仍可渲染）
-  // { id: AppID.WorldHome, name: '家园', icon: 'WorldHome', color: 'emerald' },
   { id: AppID.CheckPhone, name: '查手机', icon: 'CheckPhone', color: 'slate' },
   { id: AppID.FriendFeed, name: '哔哔', icon: 'FriendFeed', color: 'emerald' },
   // { id: AppID.Browser, name: '浏览器', icon: 'Browser', color: 'blue' }, // Hidden
@@ -98,7 +93,6 @@ export const INSTALLED_APPS: AppConfig[] = [
   // Spark 已下架（2026-12：入口/图标/路由移除，数据表与备份字段保留），见 docs/social-app-removal.md
   { id: AppID.Study, name: '自习室', icon: 'Study', color: 'emerald' },
   { id: AppID.Game, name: 'TRPG', icon: 'Game', color: 'orange' },
-  { id: AppID.Novel, name: '笔友会', icon: 'Novel', color: 'amber' },
   { id: AppID.Songwriting, name: '写歌', icon: 'Songwriting', color: 'fuchsia' },
   { id: AppID.VRWorld, name: '彼方', icon: 'VRWorld', color: 'indigo' },
   { id: AppID.Schedule, name: '时光契约', icon: 'Schedule', color: 'cyan' },
@@ -121,10 +115,7 @@ export const INSTALLED_APPS: AppConfig[] = [
   // { id: AppID.QQBridge, name: 'QQ 桥', icon: 'QQBridge', color: 'sky' }, // Hidden temporarily
 ];
 
-// 桌面上没有图标、但仍能从别处进去的 App。使用统计要靠这份补上中文名——
-// 只查 INSTALLED_APPS 的话这些 App 会被静默漏掉（比如「家园」是从小小窝进的）。
-export const HIDDEN_APP_NAMES: Partial<Record<AppID, string>> = {
-  [AppID.WorldHome]: '家园',
-};
+// 桌面上没有图标、但仍能从别处进去的 App。使用统计要靠这份补上中文名。
+export const HIDDEN_APP_NAMES: Partial<Record<AppID, string>> = {};
 
 export const DOCK_APPS = [AppID.Chat, AppID.GroupChat, AppID.FriendFeed, AppID.Settings];

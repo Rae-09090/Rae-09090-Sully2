@@ -22,7 +22,6 @@ export enum AppID {
   FAQ = 'faq',
   Game = 'game',
   Worldbook = 'worldbook', 
-  Novel = 'novel', 
   Bank = 'bank', // New App
   XhsStock = 'xhs_stock', // XHS image stock for publishing
   SpecialMoments = 'special_moments', // Valentine's Day & future events
@@ -1285,47 +1284,6 @@ export interface Worldbook extends WorldbookEntryConfig {
     category: string; 
     createdAt: number;
     updatedAt: number;
-}
-
-// --- NOVEL / CO-WRITING TYPES ---
-export interface NovelProtagonist {
-    id: string;
-    name: string;
-    role: string; // e.g. "Protagonist", "Villain"
-    description: string;
-}
-
-export interface NovelSegment {
-    id: string;
-    role?: 'writer' | 'commenter' | 'analyst'; 
-    type: 'discussion' | 'story' | 'analysis'; 
-    authorId: string; 
-    content: string;
-    timestamp: number;
-    focus?: string; 
-    targetSegId?: string;
-    meta?: {
-        tone?: string;
-        suggestion?: string;
-        reaction?: string;
-        technique?: string;
-        mood?: string;
-    };
-}
-
-export interface NovelBook {
-    id: string;
-    title: string;
-    subtitle?: string; 
-    summary: string;
-    coverStyle: string; 
-    coverImage?: string; 
-    worldSetting: string;
-    collaboratorIds: string[]; 
-    protagonists: NovelProtagonist[];
-    segments: NovelSegment[];
-    createdAt: number;
-    lastActiveAt: number;
 }
 
 // =====================================================================
@@ -4077,7 +4035,7 @@ export interface GameSession {
     lastPlayedAt: number;
 }
 
-export type MessageType = 'friend_feed_share_card' | 'friend_feed_card' | 'sully_help_card' | 'secret_note' | 'text' | 'image' | 'emoji' | 'voice' | 'collaboration_file' | 'interaction' | 'transfer' | 'system' | 'social_card' | 'chat_forward' | 'xhs_card' | 'score_card' | 'music_card' | 'mcd_card' | 'luckin_card' | 'html_card' | 'news_card' | 'vr_card' | 'trpg_card' | 'novel_card' | 'world_card' | 'sim_card' | 'phone_card' | 'webpage_card' | 'theater_card' | 'room_card' | 'life_card' | 'group_topic_card';
+export type MessageType = 'friend_feed_share_card' | 'friend_feed_card' | 'sully_help_card' | 'secret_note' | 'text' | 'image' | 'emoji' | 'voice' | 'collaboration_file' | 'interaction' | 'transfer' | 'system' | 'social_card' | 'chat_forward' | 'xhs_card' | 'score_card' | 'music_card' | 'mcd_card' | 'luckin_card' | 'html_card' | 'news_card' | 'vr_card' | 'trpg_card' | 'world_card' | 'sim_card' | 'phone_card' | 'webpage_card' | 'theater_card' | 'room_card' | 'life_card' | 'group_topic_card';
 
 export interface Message {
     id: number;
@@ -4173,7 +4131,6 @@ export interface FullBackupData {
     worldbooks?: Worldbook[]; 
     roomCustomAssets?: { id?: string; name: string; image: string; defaultScale: number; description?: string; visibility?: 'public' | 'character'; assignedCharIds?: string[] }[]; 
     
-    novels?: NovelBook[];
     vrNovels?: VRWorldNovel[];          // 虚拟世界「彼方」全局小说库
     vrAnnotations?: VRNovelAnnotation[]; // 虚拟世界小说批注
     customCreatorParts?: CustomCreatorPart[]; // 捏脸系统自定义部件

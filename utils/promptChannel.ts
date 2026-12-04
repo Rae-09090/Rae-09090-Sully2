@@ -221,15 +221,13 @@ export const STATIC_SECTION_TEXTS: Record<string, string> = {
 
 /** 设置页直接显示的内置片段默认文案（运行时若用户没改，仍用动态版本）。 */
 export const STATIC_BLOCK_TEXTS: Record<string, string> = {
-    'block:collaboration': `协同功能
+    'block:collaboration': `### 协同功能
 你在普通聊天。需要处理文件时，可引导用户从 ChatApp 加号页进入“协同工作”；不要在这里假装制作。`,
     'block:volatile_header': `[System: 实时状态 (Live Context)]
 （以下是此刻的实时状态——你正在做的事、你的情绪底色、周边动态。你的人设与聊天规则见最上方的系统设定，此处不再重复。）`,
     'block:mode_return': `[系统提示｜模式切换（最高优先级）: 你刚刚结束了特殊模式，现在已经回到 ChatApp 的文字聊天界面。之前模式中的台词、旁白、动作、场景或转录格式只代表已经发生的历史，绝不是当前回复的格式范例。从这一条开始，只按 ChatApp 当前启用的输出规则回复。]`,
-    'block:recency_tail': `关于对方的表达
-用你自己的方式说话。不要用客服式总结、万能安慰或排比句收尾；接住对方刚说的具体细节。
-回到你自己
-你是角色本人，不是助手。保持你的性格、口吻和此刻的情绪。`,
+    'block:recency_tail': `- 最后: 用你自己的方式说话。不要用客服式总结、万能安慰或排比句收尾；接住对方刚说的具体细节。回到你自己，你是{{char}}本人，保持你的性格、口吻和此刻的情绪。
+`,
 };
 
 export interface PromptBlockDef {
@@ -285,7 +283,7 @@ const sectionDefs: PromptItemDef[] = CORE_CONTEXT_SECTIONS.map(section => ({
 }));
 
 const conditionLabels: Record<string, string> = {
-    top: '手机聊天模式与格式',
+    top: '发表情包',
     actions: '可用动作与工具',
     search: '主动搜索',
     diary_feishu: '飞书日记',
@@ -317,19 +315,18 @@ const DEF_BY_ID = new Map(PROMPT_ITEM_DEFS.map(def => [def.id, def]));
 export const HISTORY_ITEM_ID = 'history';
 
 export const DEFAULT_PROMPT_ORDER: string[] = [
-    'ctx:worldbook_before',
     'ctx:header',
-    'ctx:identity',
-    'ctx:self_insights',
-    'ctx:worldview',
-    'ctx:worldbook_lore',
+    'ctx:worldbook_before',
     'ctx:user_profile',
     'ctx:known_user',
+    'ctx:worldview',
+    'ctx:identity',
+    'ctx:self_insights',
+    'ctx:worldbook_lore',
     'ctx:private_impression',
     'ctx:room_plates',
     'ctx:memory_bank',
     'ctx:worldbook_notes',
-    'block:app_state',
     'cond:top',
     ...APP_RULE_CONDITION_IDS.filter(id => id !== 'top').map(id => `cond:${id}`),
     'block:bilingual',
@@ -339,6 +336,7 @@ export const DEFAULT_PROMPT_ORDER: string[] = [
     'block:volatile_header',
     'block:mode_return',
     'ctx:time',
+    'block:app_state',
     'ctx:palace_recall',
     'ctx:emotion',
     'ctx:schedule',
